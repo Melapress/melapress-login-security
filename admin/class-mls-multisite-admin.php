@@ -46,6 +46,7 @@ if ( ! class_exists( '\MLS\Admin\Network_Admin' ) ) {
 
 			add_filter( 'network_admin_plugin_action_links_' . MLS_BASENAME, array( __CLASS__, 'plugin_action_links' ), 10, 1 );
 			add_action( 'network_admin_menu', array( __CLASS__, 'admin_menu' ) );
+			\add_filter( 'admin_body_class', array( __CLASS__, 'add_read_only_body_class' ) );
 
 			// Ajax.
 			add_action( 'wp_ajax_get_users_roles', array( __CLASS__, 'search_users_roles' ) );

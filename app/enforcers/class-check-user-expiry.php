@@ -190,14 +190,28 @@ if ( ! class_exists( '\MLS\Check_User_Expiry' ) ) {
 		 * @return \WP_Error
 		 *
 		 * @since 2.0.0
+		 * @since 2.5.0 - An administrator's password reset isn't released when the expiry policy is off or the user is exempted.
 		 */
 		public function has_expired( $user, $password ) {
 			// get the saved history by user.
-			$user_password = array();
+			$user_password     = array();
+			$is_reset_by_admin = false;
 
 			if ( is_a( $user, '\WP_User' ) ) {
-				// This user is exempt, so lets stop here.
-				if ( \MLS_Core::is_user_exempted( $user->ID ) ) {
+				// An administrator's "Reset passwords immediately" isn't part of any policy, so it stays until a new password is set.
+				$admin_reset_hash  = (string) get_user_meta( $user->ID, MLS_ADMIN_RESET_META_KEY, true );
+				$is_reset_by_admin = '' !== $admin_reset_hash;
+
+				// A new password set outside the plugin's hooks, for example with wp_set_password(), ends the reset.
+				if ( $is_reset_by_admin && self::is_new_password_since_admin_reset( $user, (string) $password, $admin_reset_hash ) ) {
+					Password_History::clear_reset_state( (int) $user->ID, (string) $password );
+
+					// A newer reset written meanwhile keeps its marker, and that marker alone still refuses the login.
+					$is_reset_by_admin = '' !== (string) get_user_meta( $user->ID, MLS_ADMIN_RESET_META_KEY, true );
+				}
+
+				// This user is exempt, so lets stop here, unless an administrator reset the password.
+				if ( \MLS_Core::is_user_exempted( $user->ID ) && ! $is_reset_by_admin ) {
 					// An exemption added after the account was flagged leaves the same
 					// stale state behind as switching the policy off does.
 					self::release_expiry_state( $user->ID );
@@ -208,7 +222,7 @@ if ( ! class_exists( '\MLS\Check_User_Expiry' ) ) {
 				$expiry            = $role_options->password_expiry;
 				$is_feature_active = isset( $role_options->activate_password_expiration_policies ) && OptionsHelper::string_to_bool( $role_options->activate_password_expiration_policies ) ? true : false;
 
-				if ( ! $is_feature_active ) {
+				if ( ! $is_feature_active && ! $is_reset_by_admin ) {
 					/*
 					 * Nothing may be refused on behalf of a policy that is switched
 					 * off, including an account expire() flagged while it was still
@@ -346,9 +360,12 @@ if ( ! class_exists( '\MLS\Check_User_Expiry' ) ) {
 			 * use, so asking it here refuses the login on the first attempt and
 			 * leaves no session to withhold.
 			 */
+			// The administrator reset refuses on its own, so a release racing with a reset can't let the old password back in.
 			$expired_now = $has_user
-				&& ! \MLS_Core::is_user_exempted( $user->ID )
-				&& self::should_password_expire( $user->ID );
+				&& (
+					$is_reset_by_admin
+					|| ( ! \MLS_Core::is_user_exempted( $user->ID ) && self::should_password_expire( $user->ID ) )
+				);
 
 
 			// @free:start
@@ -430,6 +447,40 @@ if ( ! class_exists( '\MLS\Check_User_Expiry' ) ) {
 			// save the last expiry time in an easy to access meta as this is
 			// used/modified by the inactive users feature.
 			$last_expiry = OptionsHelper::set_user_last_expiry_time( current_time( 'timestamp' ), $user_id ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
+		}
+
+		/**
+		 * Checks whether the password typed is a new one, set after an administrator's reset.
+		 *
+		 * The reset stores the password hash it was made against. A password changed outside the plugin's
+		 * hooks, for example with wp_set_password() before WordPress 6.2, leaves the reset in place, so the
+		 * login ends it once the account's current password is typed and it isn't the old one set again.
+		 *
+		 * @param \WP_User $user             - Account signing in.
+		 * @param string   $password         - Password typed.
+		 * @param string   $admin_reset_hash - Password hash stored by the reset.
+		 *
+		 * @return bool $is_new - True when the typed password is a new, current password.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function is_new_password_since_admin_reset( \WP_User $user, string $password, string $admin_reset_hash ): bool {
+			// A marker without the hash at reset time can't tell, so the reset stays.
+			if ( '' === $password || strlen( $admin_reset_hash ) < 2 ) {
+				return false;
+			}
+
+			// The same hash means the password wasn't changed.
+			if ( $user->user_pass === $admin_reset_hash ) {
+				return false;
+			}
+
+			// Only the account's current password ends the reset, and only when it isn't the old one set again.
+			if ( ! \wp_check_password( $password, $user->user_pass, $user->ID ) ) {
+				return false;
+			}
+
+			return ! \wp_check_password( $password, $admin_reset_hash, $user->ID );
 		}
 
 		/**

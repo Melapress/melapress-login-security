@@ -1026,7 +1026,8 @@ class OptionsHelper {
 	/**
 	 * Sets the inactive users array.
 	 *
-	 * Array should be a single dimentional array containing user IDs.
+	 * Array should be a single dimentional array containing user IDs. Each ID is saved once, as an integer, so the
+	 * list can't grow past the number of locked users.
 	 *
 	 * @method set_inactive_users_array
 	 * @param  array $inactive_array an array of `inactive` and `reset` ids.
@@ -1034,13 +1035,95 @@ class OptionsHelper {
 	 * @return bool - Was update.
 	 *
 	 * @since 2.0.0
+	 * @since 2.5.0 - Saves unique integer IDs only.
 	 */
 	public static function set_inactive_users_array( $inactive_array ) {
 		$updated = false;
 		if ( is_array( $inactive_array ) ) {
-			$updated = update_site_option( MLS_PREFIX . '_inactive_users', $inactive_array );
+			$inactive_array = array_values( array_unique( array_filter( array_map( 'intval', $inactive_array ) ) ) );
+			$updated        = update_site_option( MLS_PREFIX . '_inactive_users', $inactive_array );
 		}
 		return $updated;
+	}
+
+	/**
+	 * Checks if the inactive users policy applies to the user's role on the current site.
+	 *
+	 * Login uses it, so each site applies its own policy. A user with no role on the current site gets the master
+	 * policy. The background check uses is_inactive_policy_enabled_for_user_on_any_site().
+	 *
+	 * @param \WP_User $user - The user to check.
+	 *
+	 * @return bool - True when the policy of the user's preferred role on the current site has inactive users enabled.
+	 *
+	 * @since 2.5.0
+	 */
+	public static function is_inactive_policy_enabled_for_user( $user ) {
+		if ( ! $user instanceof \WP_User ) {
+			return false;
+		}
+
+		$role_options = self::get_preferred_role_options( $user->roles );
+
+		return isset( $role_options->inactive_users_enabled ) && self::string_to_bool( $role_options->inactive_users_enabled );
+	}
+
+	/**
+	 * Checks if the inactive users policy applies to the user's role on any site they belong to.
+	 *
+	 * The inactive flag is network-wide, while login checks the user's role on the site they log in to. The flag
+	 * is needed while any of their sites has the policy on. Only the sites the user belongs to count, and a user
+	 * who belongs to no site gets the master policy. Login keeps using is_inactive_policy_enabled_for_user().
+	 *
+	 * @param \WP_User $user - The user to check.
+	 *
+	 * @return bool - True when the policy of the user's preferred role has inactive users enabled on any of their sites.
+	 *
+	 * @since 2.5.0
+	 */
+	public static function is_inactive_policy_enabled_for_user_on_any_site( $user ) {
+		if ( ! \is_multisite() ) {
+			return self::is_inactive_policy_enabled_for_user( $user );
+		}
+
+		if ( ! $user instanceof \WP_User ) {
+			return false;
+		}
+
+		$blog_ids = array_map( 'intval', array_keys( \get_blogs_of_user( $user->ID ) ) );
+
+		// A user who belongs to no site gets the current site's policy, which is the master policy, as at login.
+		if ( empty( $blog_ids ) ) {
+			return self::is_inactive_policy_enabled_for_user( $user );
+		}
+
+		$current_blog_id = \get_current_blog_id();
+
+		if ( in_array( $current_blog_id, $blog_ids, true ) && self::is_inactive_policy_enabled_for_user( $user ) ) {
+			return true;
+		}
+
+		foreach ( $blog_ids as $blog_id ) {
+			if ( $current_blog_id === $blog_id ) {
+				continue;
+			}
+
+			// switch_to_blog() also switches the roles, so the roles of that site are used.
+			\switch_to_blog( $blog_id );
+
+			// The background check continues after a failed user, so the current site must be restored either way.
+			try {
+				$enabled = self::is_inactive_policy_enabled_for_user( new \WP_User( $user->ID ) );
+			} finally {
+				\restore_current_blog();
+			}
+
+			if ( $enabled ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -2121,6 +2204,17 @@ class OptionsHelper {
 			 */
 			'mls_edd_license_last_valid',
 			'mls_fs_license_last_valid',
+
+			// Locked state, the time a locked licence became active again and the network activation bookkeeping.
+			'mls_edd_locked_reason',
+			'mls_edd_license_active_again',
+			'mls_edd_network_sites',
+			'mls_edd_pending_deactivations',
+			'mls_edd_batch_id',
+			'mls_edd_license_lock',
+			'mls_edd_unlicensed_sites',
+			'mls_edd_network_activations',
+			'mls_edd_subsite_activation_failed',
 		);
 
 		// Both spellings: `ppmwp_` is the pre-2.0 prefix and the importer still

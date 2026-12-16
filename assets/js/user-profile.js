@@ -576,7 +576,8 @@
 				$( thisInput ).closest( '.user-response-item' ).css( 'display', 'block' );
 			} else {
 				if ( ! $( '#selected-response [value="' + target + '"]' ).length ) {
-					$('#selected-response').append('<option value="' + target + '">'+  label +'</option>');
+					// The question is read with .text(), which decodes entities, so the option is built as a node and never parsed as HTML.
+					$( '#selected-response' ).append( $( '<option>' ).val( target ).text( label ) );
 				}
 				$( thisInput ).closest( '.user-response-item' ).css( 'display', 'none' );
 			}

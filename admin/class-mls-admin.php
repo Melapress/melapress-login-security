@@ -152,6 +152,7 @@ if ( ! class_exists( '\MLS\Admin\Admin' ) ) {
 
 			\add_filter( 'plugin_action_links_' . MLS_BASENAME, array( __CLASS__, 'plugin_action_links' ), 100, 1 );
 			\add_action( 'admin_menu', array( __CLASS__, 'admin_menu' ) );
+			\add_filter( 'admin_body_class', array( __CLASS__, 'add_read_only_body_class' ) );
 
 			// Ajax.
 			\add_action( 'wp_ajax_get_users_roles', array( __CLASS__, 'search_users_roles' ) );
@@ -1198,9 +1199,9 @@ if ( ! class_exists( '\MLS\Admin\Admin' ) ) {
 		public static function plugin_action_links( $old_links ) {
 			$new_links = array();
 
-			if ( Licensing_Factory::provider_call( 'can_use_premium_code' ) ) {
+			if ( Licensing_Factory::can_use_premium_code() ) {
 				unset( $old_links['upgrade'] );
-			} elseif ( ! Licensing_Factory::is_premium() ) {
+			} elseif ( ! Licensing_Factory::has_cached_valid_license() ) {
 				unset( $old_links['upgrade'] );
 				$upgrade_link = '<a style="color: #dd7363; font-weight: bold;" class="mls-premium-link" target="_blank" href="https://melapress.com/wordpress-login-security/pricing/?utm_source=plugins&utm_medium=referral&utm_campaign=mls">' . \__( 'Get the Premium!', 'melapress-login-security' ) . '</a>';
 				array_push( $new_links, $upgrade_link );
@@ -1508,6 +1509,11 @@ if ( ! class_exists( '\MLS\Admin\Admin' ) ) {
 			 * check belongs with the write, not with one of its callers.
 			 */
 			if ( ! OptionsHelper::current_user_can_manage_settings() ) {
+				return;
+			}
+
+			// While the license is locked the settings are read-only; the licensing banner explains why.
+			if ( Licensing_Factory::is_read_only() ) {
 				return;
 			}
 
@@ -2187,6 +2193,55 @@ if ( ! class_exists( '\MLS\Admin\Admin' ) ) {
 
 			// Ensure global.js is loaded on settings pages for the short-password warning dialog.
 			self::global_admin_enqueue_scripts();
+
+			self::add_read_only_assets();
+		}
+
+		/**
+		 * Adds the read-only body class on plugin pages while the license is locked.
+		 *
+		 * @param string $classes - Space-separated admin body classes.
+		 *
+		 * @return string $classes - The classes, with the read-only class on locked plugin pages.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function add_read_only_body_class( $classes ) {
+			if ( ! Licensing_Factory::is_read_only_page() ) {
+				return $classes;
+			}
+
+			return $classes . ' ' . MLS_PREFIX . '-read-only';
+		}
+
+		/**
+		 * Disables the settings fields and hides the Save buttons on plugin pages while the license is locked.
+		 *
+		 * The server refuses the saves anyway; this only shows that the settings can't be changed.
+		 *
+		 * @return void
+		 *
+		 * @since 2.5.0
+		 */
+		private static function add_read_only_assets() {
+			if ( ! Licensing_Factory::is_read_only_page() ) {
+				return;
+			}
+
+			// The ID keeps the rule stronger than the core button styles.
+			\wp_add_inline_style( 'ppm-wp-settings-css', 'body.' . MLS_PREFIX . '-read-only #wpbody-content [name="_ppm_save"] { display: none; }' );
+
+			/**
+			 * Runs on window load, after the settings script has set up its fields, so it can't enable them again. The
+			 * temporary logins list stays usable, so logins can still be deleted.
+			 */
+			$script = "window.addEventListener( 'load', () => {
+				document.querySelectorAll( '#wpbody-content form:not( #melapress_temp_logins ) :is( input, select, textarea, button )' ).forEach( ( field ) => {
+					field.disabled = true;
+				} );
+			} );";
+
+			\wp_add_inline_script( 'ppm-wp-settings', $script );
 		}
 
 		/**
@@ -2579,6 +2634,10 @@ if ( ! class_exists( '\MLS\Admin\Admin' ) ) {
 			// site rather than anyone holding a valid nonce.
 			if ( ! \current_user_can( 'manage_options' ) ) {
 				\wp_send_json_error( array( 'message' => \esc_html__( 'Permission denied.', 'melapress-login-security' ) ), 403 );
+			}
+
+			if ( Licensing_Factory::is_read_only() ) {
+				Licensing_Factory::send_read_only_error();
 			}
 
 			// Checking if request is made by a logged in user or not.

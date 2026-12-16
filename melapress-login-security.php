@@ -7,7 +7,7 @@
  *
  * @wordpress-plugin
  * Plugin Name: Melapress Login Security
- * Version:     2.4.4
+ * Version:     2.5.0
  * Plugin URI:  https://melapress.com/wordpress-login-security/
  * Description: Configure password policies and help your users use strong passwords. Ensure top notch password security on your website by beefing up the security of your user accounts.
  * Author:      Melapress
@@ -178,6 +178,15 @@ if ( ! defined( 'MLS_PASSWORD_EXPIRED_META_KEY' ) ) {
 	define( 'MLS_PASSWORD_EXPIRED_META_KEY', MLS_PREFIX . '_password_expired' );
 }
 
+if ( ! defined( 'MLS_ADMIN_RESET_META_KEY' ) ) {
+	/**
+	 * Meta key marking a password reset by an administrator, which stays whatever the expiry policy.
+	 *
+	 * @since 2.5.0
+	 */
+	define( 'MLS_ADMIN_RESET_META_KEY', MLS_PREFIX . '_admin_reset' );
+}
+
 if ( ! defined( 'MLS_EXPIRED_EMAIL_SENT_META_KEY' ) ) {
 	/**
 	 * Meta key to flag email was sent.
@@ -236,7 +245,7 @@ if ( ! defined( 'MLS_VERSION' ) ) {
 	 *
 	 * @since 2.0.0
 	 */
-	define( 'MLS_VERSION', '2.4.4' );
+	define( 'MLS_VERSION', '2.5.0' );
 }
 
 if ( ! defined( 'MLS_MENU_SLUG' ) ) {
@@ -341,15 +350,12 @@ if ( ! function_exists( 'mls_register_uninstall_hook' ) ) {
 	 * @return void
 	 *
 	 * @since 2.4.1
+	 * @since 2.5.0 - The licensing factory decides whether Freemius handles the uninstall.
 	 */
 	function mls_register_uninstall_hook() {
-		$provider_type = 'none';
-
 		if ( class_exists( '\MLS\Licensing\Licensing_Factory' ) ) {
-			$provider_type = \MLS\Licensing\Licensing_Factory::get_provider_type();
-		}
+			\MLS\Licensing\Licensing_Factory::maybe_register_uninstall_hook( array( 'MLS_Core', 'uninstall' ) );
 
-		if ( 'freemius' === $provider_type ) {
 			return;
 		}
 

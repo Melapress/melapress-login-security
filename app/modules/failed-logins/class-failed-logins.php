@@ -87,36 +87,78 @@ if ( ! class_exists( '\MLS\Failed_Logins' ) ) {
 		 * @return void
 		 *
 		 * @since 2.0.0
+		 * @since 2.5.0 - Messages are read and translated in PHP, and the script writes them as text.
 		 */
 		public static function memberpress_login_form_js() {
+			$mls_errors = isset( $_GET['mls_errors'] ) ? \sanitize_text_field( \wp_unslash( $_GET['mls_errors'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only selects which fixed message to show.
+
+			if ( '' === $mls_errors ) {
+				return;
+			}
+
+			/**
+			 * Each message is shown in its own notice. The order matches the order they are prepended
+			 * to the form, so the last one is shown on top. wide_icon keeps the icon spacing as it was.
+			 */
+			$messages = array();
+
+			foreach ( explode( ',', $mls_errors ) as $error ) {
+				$error = trim( $error );
+
+				if ( 'mls_login_locked' === $error ) {
+					$messages[] = array(
+						'text'      => \__( 'Too many failed login attempts. Access from this device or network is temporarily blocked.', 'melapress-login-security' ),
+						'wide_icon' => true,
+					);
+				}
+
+				// Only a number is accepted, so nothing else from the URL is shown.
+				if ( 1 === preg_match( '/^attempts_remaining=(\d{1,4})$/', $error, $matches ) ) {
+					$attempts_left = \absint( $matches[1] );
+
+					$messages[] = array(
+						'text'      => sprintf(
+							/* translators: %d: Number of attempts remaining */
+							\_n(
+								'You have %d attempt remaining.',
+								'You have %d attempts remaining.',
+								$attempts_left,
+								'melapress-login-security'
+							),
+							$attempts_left
+						),
+						'wide_icon' => true,
+					);
+				}
+			}
+
+			$messages[] = array(
+				'text'      => \__( 'Your username or password was incorrect', 'melapress-login-security' ),
+				'wide_icon' => false,
+			);
 			?>
 			<script type="text/javascript">
-				if ( window.location.href.indexOf('mls_errors') > 0 ) {
-					setTimeout(() => {
-						var errorString = window.location.href.split('errors=')[1];
-						var errorArray = errorString.split(',');			
+				( () => {
+					// Plain text messages, written with .text() so they are never parsed as HTML.
+					const mlsMeprMessages = <?php echo \wp_json_encode( $messages ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON for a script; wp_json_encode() escapes "/", so "</script>" can't end it. ?>;
+					const mlsMeprIcon     = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
 
-						var lockedLockedMarkup = '<div class="mepr_pro_error" id="mepr_jump"><svg xmlns="http://www.w3.org/2000/svg" style="min-width: 48px;" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg><ul><li>Too many failed login attempts. Access from this device or network is temporarily blocked.</li></ul></div>';		
-			
-						jQuery.each( errorArray, function ( index, value ) {
-							if ( jQuery.trim( value ) == 'mls_login_locked' ) {
-								jQuery( '.mepro-login-contents' ).prepend( lockedLockedMarkup );	
+					setTimeout( () => {
+						mlsMeprMessages.forEach( ( message ) => {
+							const $notice = jQuery( '<div class="mepr_pro_error" id="mepr_jump"><ul><li></li></ul></div>' );
+							const $icon   = jQuery( mlsMeprIcon );
+
+							if ( message.wide_icon ) {
+								$icon.css( 'min-width', '48px' );
 							}
 
-							var left = jQuery.trim( value ).split( '=' );
+							$notice.prepend( $icon );
+							$notice.find( 'li' ).text( message.text );
 
-							if ( jQuery.trim( value ).indexOf( 'attempts_remaining' ) >= 0 ) {
-								var remainingMarkup = '<div class="mepr_pro_error" id="mepr_jump"><svg xmlns="http://www.w3.org/2000/svg" style="min-width: 48px;" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg><ul><li>You have ' + left[1] + ' attempts remaining.</li></ul></div>';	
-								jQuery( '.mepro-login-contents' ).prepend( remainingMarkup );		
-							}
-						});
-						
-						var basicErrorMarkup = '<div class="mepr_pro_error" id="mepr_jump"><svg xmlns="http://www.w3.org/2000/svg"  width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg><ul><li>Your username or password was incorrect</li></ul></div>';	
-			
-						jQuery( '.mepro-login-contents' ).prepend( basicErrorMarkup );	
-
-					}, 50);
-				}
+							jQuery( '.mepro-login-contents' ).prepend( $notice );
+						} );
+					}, 50 );
+				} )();
 			</script>
 			<?php
 		}

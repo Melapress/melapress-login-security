@@ -42,7 +42,7 @@ if ( ! class_exists( '\MLS\Licensing\EDD_Plan' ) ) {
 		 */
 		public static function get_plan_name(): string {
 
-			$license_data = EDD_Provider::get_license();
+			$license_data = EDD_Provider::get_license_data();
 			$item_name    = isset( $license_data['item_name'] ) ? $license_data['item_name'] : '';
 			$plan_name    = self::resolve_plan_name( $item_name );
 

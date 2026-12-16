@@ -56,6 +56,11 @@ if ( ! class_exists( '\MLS\Reset_Passwords' ) ) {
 		 * @since 2.0.0
 		 */
 		public static function add_bulk_action_link( $bulk_actions ) {
+			// Resetting passwords is not available while the license is locked.
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				return $bulk_actions;
+			}
+
 			$bulk_actions['mls-reset-password'] = __( 'Reset password', 'melapress-login-security' );
 			return $bulk_actions;
 		}
@@ -79,6 +84,10 @@ if ( ! class_exists( '\MLS\Reset_Passwords' ) ) {
 
 				// Temporary users cannot reset other users' passwords.
 				if ( Temporary_Logins::is_current_user_temporary() ) {
+					return $redirect_url;
+				}
+
+				if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
 					return $redirect_url;
 				}
 
@@ -164,6 +173,10 @@ if ( ! class_exists( '\MLS\Reset_Passwords' ) ) {
 			// Temporary users keep manage_options, but cannot reset other users' passwords.
 			if ( Temporary_Logins::is_current_user_temporary() ) {
 				wp_send_json_error( esc_html__( 'Temporary logins cannot reset passwords.', 'melapress-login-security' ) );
+			}
+
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				\MLS\Licensing\Licensing_Factory::send_read_only_error();
 			}
 
 			$current_user = wp_get_current_user();
@@ -355,6 +368,7 @@ if ( ! class_exists( '\MLS\Reset_Passwords' ) ) {
 		 * @return void
 		 *
 		 * @since 2.0.0
+		 * @since 2.5.0 - A reset that isn't delayed blocks the old password with or without ending the sessions, and an administrator's reset is marked so the expiry policy can't release it.
 		 */
 		public static function reset_by_id( $user_id, $current_password, $by = 'system', $is_delayed = false, $kill_sessions = false, $send_reset = false, $is_global_reset = false ) {
 			$mls = melapress_login_security();
@@ -381,8 +395,16 @@ if ( ! class_exists( '\MLS\Reset_Passwords' ) ) {
 
 			if ( in_array( $by, array( 'admin', 'system' ), true ) ) {
 				if ( $is_global_reset ) {
-					if ( $kill_sessions ) {
+					// "Reset passwords immediately" blocks the old password; ending the sessions is a separate choice.
+					if ( ! $is_delayed || $kill_sessions ) {
 						update_user_meta( $user_id, MLS_PASSWORD_EXPIRED_META_KEY, 1 );
+
+						if ( 'admin' === $by ) {
+							// The password hash at reset time, so a login can tell a password changed outside the plugin's hooks from the old one.
+							update_user_meta( $user_id, MLS_ADMIN_RESET_META_KEY, '' !== (string) $current_password ? (string) $current_password : 1 );
+						}
+					}
+					if ( $kill_sessions ) {
 						\MLS_Core::ppm_user_session_destroy( $user_id, false );
 					}
 					if ( $is_delayed ) {

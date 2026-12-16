@@ -3,6 +3,15 @@ jQuery( document ).ready( function() {
 
 	jQuery(function() {
 
+		/**
+		 * Returns the message of a refused request, for example while the license is locked, which answers with an error status.
+		 *
+		 * @param {Object} xhr - The jQuery XHR object of the failed request.
+		 *
+		 * @return {string} The message, or an empty string.
+		 */
+		const getErrorMessage = ( xhr ) => xhr?.responseJSON?.data?.message || '';
+
 		// Handle exporting of settings to JSON.
 		jQuery( 'body' ).on( 'click', '[data-export-wpws-users]', function ( e ) {
 			e.preventDefault();
@@ -26,6 +35,13 @@ jQuery( document ).ready( function() {
 					});
 					link.download = "mls_users.csv";
 					link.click();
+				},
+				error: ( xhr ) => {
+					const message = getErrorMessage( xhr );
+
+					if ( message ) {
+						alert( message );
+					}
 				}
 			});
 		});
@@ -111,6 +127,13 @@ jQuery( document ).ready( function() {
 								} else if ( jQuery( '[data-new-user-id="'+ result.data.user_exists +'"]' ).length == 0 ) {
 									var $errorSpan = jQuery( '<span>' ).addClass( 'user-import-result error' ).attr( 'data-new-user-id', result.data.user_exists ).text( 'Username exists' );
 									jQuery( thisElem ).append( $errorSpan );
+								}
+							},
+							error: ( xhr ) => {
+								const message = getErrorMessage( xhr );
+
+								if ( message ) {
+									jQuery( thisElem ).append( jQuery( '<span>' ).addClass( 'user-import-result error' ).text( ' ' + message ) );
 								}
 							}
 						});

@@ -3,6 +3,15 @@ jQuery( document ).ready( function() {
 
 	jQuery(function() {
 
+		/**
+		 * Returns the message of a refused request, for example while the license is locked, which answers with an error status.
+		 *
+		 * @param {Object} xhr - The jQuery XHR object of the failed request.
+		 *
+		 * @return {string} The message, or an empty string.
+		 */
+		const getErrorMessage = ( xhr ) => xhr?.responseJSON?.data?.message || '';
+
 		// Handle exporting of settings to JSON.
 		jQuery( 'body' ).on( 'click', '[data-export-wpws-settings]', function ( e ) {
 			e.preventDefault();
@@ -26,6 +35,13 @@ jQuery( document ).ready( function() {
 					link.href = window.URL.createObjectURL(blob);
 					link.download = "mls_settings.json";
 					link.click();
+				},
+				error: ( xhr ) => {
+					const message = getErrorMessage( xhr );
+
+					if ( message ) {
+						alert( message );
+					}
 				}
 			});
 		});
@@ -121,36 +137,67 @@ jQuery( document ).ready( function() {
 						jQuery( '[data-wpws-option-name="'+ option_name +'"]' ).append( $errorSpan );
 					}
 
-					var countNeeded = jQuery( '[data-wpws-option-name]' ).length;
-					var countDone   = jQuery( '[data-wpws-option-name] > span:not(.complete)' ).length;
-					
-					if ( countNeeded == countDone ) {
-						if ( do_import == 'true' ) {
-							jQuery( '#wpws-modal-title' ).text( wpws_import_data.importedMessage );
-							jQuery( '#ready-text').text( wpws_import_data.proceedMessage );
-							jQuery( '#proceed').remove();
-							jQuery( '#wpws-import-read' ).removeClass( 'disabled' );
-							jQuery( '#cancel').val( wpws_import_data.ok );
-						} else {
-							var errorCount = jQuery( '[data-wpws-option-name] .dashicons-info' ).length;
-							if ( errorCount ) {
-								jQuery( '#wpws-modal-title' ).text( wpws_import_data.checksFailedMessage );
-								var errorText = 'Proceed and skip invalid settings';
-							} else {
-								jQuery( '#wpws-modal-title' ).text( wpws_import_data.checksPassedMessage );
-								var errorText = 'Proceed';
-							}
+					finishWhenAllAnswered( do_import );
+				},
+				error: ( xhr ) => {
+					// The setting is marked as failed with the reason, so the check still finishes.
+					const $errorSpan = jQuery( '<span>' ).css( 'color', 'red' ).addClass( 'dashicons dashicons-info mls-import-request-failed' );
 
-							if ( wpws_import_data.isUsingCustomEmail ) {
-								jQuery( '#wpws-settings-file-output' ).append( '<div id="wpws-import-confirm-email" style="display: inline-block;"><p id="ready-text">Importing will override your custom email address, please confirm the address to use </p><input type="text" value="'+ wpws_import_data.isUsingCustomEmail +'" id="import-from-email"></div>' );
-							}
+					$errorSpan.append( jQuery( '<span>' ).text( ' ' + getErrorMessage( xhr ) + ' ' ) );
+					jQuery( '[data-wpws-option-name="'+ option_name +'"]' ).append( $errorSpan );
 
-							jQuery( '#wpws-import-read' ).remove();
-							jQuery( '#wpws-settings-file-output' ).append( '<div id="wpws-import-read" style="display: inline-block;"><p id="ready-text">'+ wpws_import_data.readyMessage +'</p><input type="button" id="cancel" class="button-secondary import-settings-modal-close" value="'+ wpws_import_data.cancelMessage +'"> <input style="margin-left: 10px;" type="button" id="proceed" class="button-primary" value="'+ errorText +'"></div>' );
-						}
-					}
+					finishWhenAllAnswered( do_import );
 				}
 			});
+		}
+
+		/**
+		 * Shows the result of the check or the import once every setting has an answer.
+		 *
+		 * @param {string} do_import - 'true' while importing, 'false' while checking.
+		 */
+		function finishWhenAllAnswered( do_import ) {
+			var countNeeded = jQuery( '[data-wpws-option-name]' ).length;
+			var countDone   = jQuery( '[data-wpws-option-name] > span:not(.complete)' ).length;
+
+			if ( countNeeded == countDone ) {
+				if ( do_import == 'true' ) {
+					/**
+					 * A request that failed outright, for example while the license is locked, wrote nothing. Settings the
+					 * server skipped on purpose don't count, so "Proceed and skip invalid settings" still reports success.
+					 * Rows of the earlier check are marked complete, so only this import's failures count.
+					 */
+					const hasFailedRequests = jQuery( '[data-wpws-option-name] > .mls-import-request-failed:not(.complete)' ).length > 0;
+
+					if ( hasFailedRequests ) {
+						jQuery( '#wpws-modal-title' ).text( wpws_import_data.checksFailedMessage );
+						jQuery( '#ready-text' ).text( '' );
+					} else {
+						jQuery( '#wpws-modal-title' ).text( wpws_import_data.importedMessage );
+						jQuery( '#ready-text' ).text( wpws_import_data.proceedMessage );
+					}
+
+					jQuery( '#proceed').remove();
+					jQuery( '#wpws-import-read' ).removeClass( 'disabled' );
+					jQuery( '#cancel').val( wpws_import_data.ok );
+				} else {
+					var errorCount = jQuery( '[data-wpws-option-name] .dashicons-info' ).length;
+					if ( errorCount ) {
+						jQuery( '#wpws-modal-title' ).text( wpws_import_data.checksFailedMessage );
+						var errorText = 'Proceed and skip invalid settings';
+					} else {
+						jQuery( '#wpws-modal-title' ).text( wpws_import_data.checksPassedMessage );
+						var errorText = 'Proceed';
+					}
+
+					if ( wpws_import_data.isUsingCustomEmail ) {
+						jQuery( '#wpws-settings-file-output' ).append( '<div id="wpws-import-confirm-email" style="display: inline-block;"><p id="ready-text">Importing will override your custom email address, please confirm the address to use </p><input type="text" value="'+ wpws_import_data.isUsingCustomEmail +'" id="import-from-email"></div>' );
+					}
+
+					jQuery( '#wpws-import-read' ).remove();
+					jQuery( '#wpws-settings-file-output' ).append( '<div id="wpws-import-read" style="display: inline-block;"><p id="ready-text">'+ wpws_import_data.readyMessage +'</p><input type="button" id="cancel" class="button-secondary import-settings-modal-close" value="'+ wpws_import_data.cancelMessage +'"> <input style="margin-left: 10px;" type="button" id="proceed" class="button-primary" value="'+ errorText +'"></div>' );
+				}
+			}
 		}
 
 		// Turn JSON into string and process it.
