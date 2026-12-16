@@ -680,13 +680,13 @@ if ( ! class_exists( 'MLS_Core' ) ) {
 		 * operational data (policies, user meta, password history), which is
 		 * handled by cleanup().
 		 *
-		 * The licensing provider is read at run time rather than baked into the
-		 * stored callback, so switching provider never leaves stale cleanup logic
-		 * behind.
+		 * The license is read at run time rather than baked into the stored
+		 * callback, so switching provider never leaves stale cleanup logic behind.
 		 *
 		 * @return void
 		 *
 		 * @since 2.4.1
+		 * @since 2.5.0 - The EDD license is removed whenever an EDD license key is stored, whatever the stored provider choice.
 		 */
 		public static function uninstall() {
 			if ( ! self::is_uninstalling() ) {
@@ -703,14 +703,9 @@ if ( ! class_exists( 'MLS_Core' ) ) {
 				return;
 			}
 
-			$provider = \get_option( 'mls_licensing_provider', '' );
-
-			if ( 'edd' === $provider && class_exists( '\MLS\Licensing\EDD_Provider' ) ) {
-				// Remotely deactivate the license to free the activation slot.
-				\MLS\Licensing\EDD_Provider::deactivate_license();
-
-				// Always clear local license data regardless of the clear_history setting.
-				\MLS\Licensing\EDD_Provider::clear_local_license_data();
+			// Free the activation slot and clear local license data, regardless of the clear_history setting.
+			if ( class_exists( '\MLS\Licensing\Licensing_Factory' ) ) {
+				\MLS\Licensing\Licensing_Factory::remove_license_on_uninstall();
 			}
 
 			self::cleanup();
@@ -1065,7 +1060,7 @@ if ( ! class_exists( 'MLS_Core' ) ) {
 		 */
 		public static function handle_user_redirection( $verify_reset_key, $send_json_after = false, $exit_on_over = false ) {
 
-			/*
+			/**
 			 * Both fields are attached to the object by the caller. If either is
 			 * missing the redirect would go to `?action=rp&key=&login=`, which
 			 * cannot work — better to do nothing and let the normal flow

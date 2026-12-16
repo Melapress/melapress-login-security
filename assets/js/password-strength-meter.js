@@ -32,13 +32,45 @@ window.wp = window.wp || {};
 				return 5;
 
 			if ( 'undefined' === typeof window.zxcvbn ) {
-				// Password strength unknown.
+				// Password strength unknown until zxcvbn is loaded.
+				wp.passwordStrength.loadZxcvbn();
 				return -1;
 			}
 
 			var result = zxcvbn( password1, disallowedList );
 			return result.score;
 		},
+		/**
+		 * Loads core's zxcvbn file once, when it isn't loaded yet.
+		 *
+		 * On the front end zxcvbn isn't a script dependency, so it isn't downloaded on every page. The custom
+		 * forms script calls this once it finds a form. Does nothing when the file is loaded or loading, or
+		 * when no file URL was given (for example on the profile page, where zxcvbn is a dependency).
+		 *
+		 * @return {void}
+		 */
+		loadZxcvbn: () => {
+			const settings = window.mlsZxcvbnSettings;
+
+			if ( 'undefined' !== typeof window.zxcvbn || wp.passwordStrength.zxcvbnLoading || ! settings || ! settings.src ) {
+				return;
+			}
+
+			wp.passwordStrength.zxcvbnLoading = true;
+
+			const script = document.createElement( 'script' );
+			script.src   = settings.src;
+			script.async = true;
+
+			// Lets the forms check a password typed or autofilled before zxcvbn was loaded.
+			script.onload = () => {
+				document.dispatchEvent( new CustomEvent( 'mls-zxcvbn-loaded' ) );
+			};
+
+			document.head.appendChild( script );
+		},
+		// Whether loadZxcvbn() already added the zxcvbn script.
+		zxcvbnLoading: false,
 		// Start with empty object - no policy failures.
 		policyFails: { },
 		/**

@@ -258,6 +258,13 @@ if ( ! class_exists( '\MLS\TemporaryLogins\Temporary_Logins_Table' ) ) {
 		 * @since 2.1.0
 		 */
 		public function get_bulk_actions() {
+			// While the license is locked, temporary logins can only be deleted.
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				return array(
+					'delete' => esc_html__( 'Delete selected', 'melapress-login-security' ),
+				);
+			}
+
 			return array(
 				'reactivate' => esc_html__( 'Reactivate/deactivate selected', 'melapress-login-security' ),
 				'delete'     => esc_html__( 'Delete selected', 'melapress-login-security' ),
@@ -351,6 +358,15 @@ if ( ! class_exists( '\MLS\TemporaryLogins\Temporary_Logins_Table' ) ) {
 			if ( get_user_meta( $item['user_id'], 'mls_temp_user_expired', true ) ) {
 				$actions['disable'] = sprintf( '<a href="?page=%s&action=%s&user_id=%s&nonce=%s">' . esc_html__( 'Enable', 'melapress-login-security' ) . '</a>', $label, 'enable_link', sanitize_key( $item['user_id'] ), sanitize_key( wp_create_nonce( MLS_PREFIX . '-disable-login-link' ) ) );
 			}
+
+			// While the license is locked, temporary logins can only be disabled and deleted.
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				unset( $actions['edit'] );
+
+				if ( get_user_meta( $item['user_id'], 'mls_temp_user_expired', true ) ) {
+					unset( $actions['disable'] );
+				}
+			}
 			$link = get_edit_user_link( sanitize_key( $item['user_id'] ) );
 			return sprintf( '%1$s %2$s', sprintf( '<a href="%s">' . $item['user_login'] . '</a><br>' . $item['user_email'] . '', $link, $label, 'user-edit', sanitize_key( $item['user_id'] ) ), $this->row_actions( $actions ) );
 		}
@@ -395,6 +411,11 @@ if ( ! class_exists( '\MLS\TemporaryLogins\Temporary_Logins_Table' ) ) {
 					break;
 
 				case 'reactivate':
+					// Not available while the license is locked.
+					if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+						break;
+					}
+
 					if ( isset( $post_array['user_ids'] ) ) {
 						foreach ( $post_array['user_ids'] as $user_id ) {
 							$user_id = absint( $user_id );

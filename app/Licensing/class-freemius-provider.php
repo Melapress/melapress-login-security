@@ -17,6 +17,8 @@ declare(strict_types=1);
 
 namespace MLS\Licensing;
 
+use MLS\Licensing\Core\Licensing_Provider;
+
 // Exit if accessed directly.
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -27,22 +29,12 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 	/**
 	 * Freemius licensing provider implementation.
 	 *
-	 * All plugin-specific values are sourced from Licensing_Factory constants
+	 * All plugin-specific values are sourced from Licensing_Config constants
 	 * — no direct coupling to plugin globals.
 	 *
 	 * @since 2.0.0
 	 */
 	class Freemius_Provider implements Licensing_Provider {
-
-		/**
-		 * Freemius premium option name.
-		 *
-		 * References the canonical constant in Licensing_Factory.
-		 *
-		 * @var string
-		 * @since 4.0.0
-		 */
-		public const FS_WP2FAP_OPTION = Licensing_Factory::FREEMIUS_PREMIUM_OPTION;
 
 		/**
 		 * The SDK's account record, holding its users, plans and site installs.
@@ -52,13 +44,6 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 * @since 2.4.2.1
 		 */
 		public const ACCOUNTS_OPTION = 'fs_accounts';
-
-		/**
-		 * Timestamp of the last conclusive "licensed" answer from the SDK.
-		 *
-		 * @var string
-		 */
-		public const FS_LAST_VALID_OPTION = 'mls_fs_license_last_valid';
 
 		/**
 		 * How long a previously licensed site keeps working while the SDK says
@@ -113,7 +98,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 			$menu_hook = \is_multisite() ? 'network_admin_menu' : 'admin_menu';
 			add_action( $menu_hook, array( __CLASS__, 'maybe_handle_freemius_disconnect' ), 1 );
 
-			add_action( Licensing_Factory::FREEMIUS_INTERNAL_SLUG . '_freemius_loaded', array( __CLASS__, 'adjust_freemius_strings' ) );
+			add_action( Licensing_Config::FREEMIUS_INTERNAL_SLUG . '_freemius_loaded', array( __CLASS__, 'adjust_freemius_strings' ) );
 
 			self::add_filter( 'connect_message', array( __CLASS__, 'change_connect_message' ), 10, 6 );
 			self::add_filter(
@@ -155,14 +140,14 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 			self::add_filter(
 				'plugin_icon',
 				function ( $plugin_icon ) {
-					return Licensing_Factory::PLUGIN_PATH . Licensing_Factory::PLUGIN_ICON_PATH;
+					return Licensing_Config::PLUGIN_PATH . Licensing_Config::PLUGIN_ICON_PATH;
 				}
 			);
 
 			self::add_filter(
 				'pricing_url',
 				function ( $url ) {
-					return Licensing_Factory::FREEMIUS_PRICING_URL;
+					return Licensing_Config::FREEMIUS_PRICING_URL;
 				}
 			);
 
@@ -199,12 +184,12 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 
 				// For subsites, check the main site's option.
 				if ( $current_blog_id !== $main_blog_id ) {
-					if ( 'yes' === \get_blog_option( $main_blog_id, self::FS_WP2FAP_OPTION, 'no' ) ) {
+					if ( 'yes' === \get_blog_option( $main_blog_id, Licensing_Config::FREEMIUS_PREMIUM_OPTION, 'no' ) ) {
 						return true;
 					}
 				} elseif ( \is_network_admin() ) {
 					// In network admin context (main site), check the local option.
-					if ( 'yes' === \get_option( self::FS_WP2FAP_OPTION, 'no' ) ) {
+					if ( 'yes' === \get_option( Licensing_Config::FREEMIUS_PREMIUM_OPTION, 'no' ) ) {
 						return true;
 					}
 				}
@@ -216,7 +201,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 			// Without it is_premium() can report true while this method reports
 			// false, which registers the "activate your license" page on a
 			// licensed site.
-			return 'yes' === \get_option( self::FS_WP2FAP_OPTION, 'no' );
+			return 'yes' === \get_option( Licensing_Config::FREEMIUS_PREMIUM_OPTION, 'no' );
 		}
 
 		/**
@@ -273,7 +258,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 				return false;
 			}
 
-			return 'yes' === get_option( self::FS_WP2FAP_OPTION );
+			return 'yes' === get_option( Licensing_Config::FREEMIUS_PREMIUM_OPTION );
 		}
 
 		/**
@@ -301,13 +286,13 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 				$current_blog_id = \get_current_blog_id();
 
 				if ( $current_blog_id !== $main_blog_id ) {
-					$main_site_premium = \get_blog_option( $main_blog_id, self::FS_WP2FAP_OPTION, 'no' );
+					$main_site_premium = \get_blog_option( $main_blog_id, Licensing_Config::FREEMIUS_PREMIUM_OPTION, 'no' );
 					if ( 'yes' === $main_site_premium ) {
 						$is_registered = true;
 					}
 				} elseif ( \is_network_admin() ) {
 					// In network admin context, check the local option directly.
-					if ( 'yes' === \get_option( self::FS_WP2FAP_OPTION, 'no' ) ) {
+					if ( 'yes' === \get_option( Licensing_Config::FREEMIUS_PREMIUM_OPTION, 'no' ) ) {
 						$is_registered = true;
 					}
 				}
@@ -341,7 +326,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 *
 		 * @return bool True if it's a trial, false otherwise.
 		 *
-		 * @since 2.4.4
+		 * @since 2.5.0
 		 */
 		public static function is_free(): bool {
 			if ( ! self::is_available() ) {
@@ -354,6 +339,235 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 			}
 
 			return $fs->is_free_plan();
+		}
+
+		/**
+		 * Returns the loaded Freemius SDK instance.
+		 *
+		 * @return object|null $fs - SDK instance, or null when the SDK is not available.
+		 *
+		 * @since 2.5.0
+		 */
+		private static function get_sdk() {
+			$fs = self::get_provider_instance();
+
+			if ( ! is_object( $fs ) ) {
+				return null;
+			}
+
+			return $fs;
+		}
+
+		/**
+		 * Checks whether this site is connected to Freemius.
+		 *
+		 * @return bool $is_connected - True when Freemius has an install of this plugin for this site.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function is_connected(): bool {
+			return self::has_install_record();
+		}
+
+		/**
+		 * Checks the cached license state without loading the SDK.
+		 *
+		 * @return bool $is_valid - True when the cached Freemius premium option is "yes".
+		 *
+		 * @since 2.5.0
+		 */
+		public static function has_cached_valid_license(): bool {
+			return self::is_premium();
+		}
+
+		/**
+		 * Checks the cached license state of the whole site or network, without loading the SDK.
+		 *
+		 * On multisite Freemius keeps its premium option on the main site, so a subsite reads it from there.
+		 *
+		 * @return bool $is_valid - True when the cached Freemius premium option of the main site is "yes".
+		 *
+		 * @since 2.5.0
+		 */
+		public static function has_cached_network_license(): bool {
+			if ( \is_multisite() ) {
+				return 'yes' === \get_blog_option( \get_main_site_id(), Licensing_Config::FREEMIUS_PREMIUM_OPTION, 'no' );
+			}
+
+			return 'yes' === \get_option( Licensing_Config::FREEMIUS_PREMIUM_OPTION, 'no' );
+		}
+
+		/**
+		 * Checks whether the SDK allows premium code to run, including during a trial.
+		 *
+		 * @return bool $can_use - True when premium code may be used.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function can_use_premium_code(): bool {
+			$fs = self::get_sdk();
+
+			return null !== $fs && (bool) $fs->can_use_premium_code();
+		}
+
+		/**
+		 * Checks whether the SDK reports the free plan.
+		 *
+		 * @return bool $is_free - True when the active plan is free.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function is_free_plan(): bool {
+			return self::is_free();
+		}
+
+		/**
+		 * Checks whether the SDK reports a paid license.
+		 *
+		 * @return bool $is_paying - True when the license is paid.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function is_paying(): bool {
+			$fs = self::get_sdk();
+
+			return null !== $fs && (bool) $fs->is_paying();
+		}
+
+		/**
+		 * Checks whether the SDK reports an active trial.
+		 *
+		 * @return bool $is_trial - True during a trial.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function is_trial(): bool {
+			$fs = self::get_sdk();
+
+			return null !== $fs && (bool) $fs->is_trial();
+		}
+
+		/**
+		 * Returns the plan name reported by the SDK.
+		 *
+		 * @return string $plan_name - Plan name, or an empty string when the SDK is not available.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function get_plan_name(): string {
+			$fs = self::get_sdk();
+
+			if ( null === $fs ) {
+				return '';
+			}
+
+			return (string) $fs->get_plan_name();
+		}
+
+		/**
+		 * Returns the plan name of the active trial.
+		 *
+		 * @return string $plan_name - Trial plan name, or an empty string when there is no active trial.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function get_trial_plan_name(): string {
+			$fs = self::get_sdk();
+
+			if ( null === $fs || ! $fs->is_trial() ) {
+				return '';
+			}
+
+			$trial_plan = $fs->get_trial_plan();
+
+			if ( ! is_object( $trial_plan ) || ! isset( $trial_plan->name ) ) {
+				return '';
+			}
+
+			return (string) $trial_plan->name;
+		}
+
+		/**
+		 * Checks whether premium settings are read-only while premium features keep running.
+		 *
+		 * @return bool $is_frozen - Always false, Freemius has no read-only state.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function is_premium_frozen(): bool {
+			return false;
+		}
+
+		/**
+		 * Returns the license facts that explain why premium settings are read-only.
+		 *
+		 * @return array $license_state - Always empty, Freemius has no read-only state.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function get_frozen_license_state(): array {
+			return array();
+		}
+
+		/**
+		 * Deletes the locally cached Freemius premium option.
+		 *
+		 * @return void
+		 *
+		 * @since 2.5.0
+		 */
+		public static function delete_local_license_data() {
+			\delete_option( Licensing_Config::FREEMIUS_PREMIUM_OPTION );
+		}
+
+		/**
+		 * Registers the callback that removes plugin data when the plugin is uninstalled.
+		 *
+		 * Freemius registers its own uninstall callback and runs the plugin's cleanup through its after_uninstall action.
+		 *
+		 * @param callable $callback - Uninstall callback.
+		 *
+		 * @return void
+		 *
+		 * @since 2.5.0
+		 */
+		public static function register_uninstall_handler( callable $callback ) {
+			self::add_action( 'after_uninstall', $callback );
+		}
+
+		/**
+		 * Tells the SDK which plugin file is running, so it handles the premium and free versions correctly.
+		 *
+		 * @param bool   $is_premium - Whether the running file is the premium version.
+		 * @param string $file       - Main plugin file.
+		 *
+		 * @return void
+		 *
+		 * @since 2.5.0
+		 */
+		public static function set_basename( bool $is_premium, string $file ) {
+			$fs = self::get_sdk();
+
+			if ( null !== $fs ) {
+				$fs->set_basename( $is_premium, $file );
+			}
+		}
+
+		/**
+		 * Returns the Freemius plugin ID.
+		 *
+		 * @return string $id - Plugin ID, or an empty string when the SDK is not available.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function get_id(): string {
+			$fs = self::get_sdk();
+
+			if ( null === $fs ) {
+				return '';
+			}
+
+			return (string) $fs->get_id();
 		}
 
 		/**
@@ -402,12 +616,12 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 */
 		public static function get_pricing_url(): string {
 			if ( ! self::is_available() ) {
-				return Licensing_Factory::FALLBACK_PRICING_URL;
+				return Licensing_Config::FALLBACK_PRICING_URL;
 			}
 
 			$fs = self::plugin_freemius();
 			if ( null === $fs ) {
-				return Licensing_Factory::FALLBACK_PRICING_URL;
+				return Licensing_Config::FALLBACK_PRICING_URL;
 			}
 
 			return $fs->pricing_url();
@@ -421,12 +635,12 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 */
 		public static function get_account_url(): string {
 			if ( ! self::is_available() ) {
-				return Licensing_Factory::FALLBACK_ACCOUNT_URL;
+				return Licensing_Config::FALLBACK_ACCOUNT_URL;
 			}
 
 			$fs = self::plugin_freemius();
 			if ( null === $fs ) {
-				return Licensing_Factory::FALLBACK_ACCOUNT_URL;
+				return Licensing_Config::FALLBACK_ACCOUNT_URL;
 			}
 
 			return $fs->get_account_url();
@@ -443,7 +657,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 				return false;
 			}
 
-			$option_name = self::FS_WP2FAP_OPTION;
+			$option_name = Licensing_Config::FREEMIUS_PREMIUM_OPTION;
 			$old_value   = get_option( $option_name );
 
 			// determine new value via Freemius SDK.
@@ -535,7 +749,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 * @since 2.4.2.1
 		 */
 		public static function has_install_record(): bool {
-			$slug = Licensing_Factory::FREEMIUS_SLUG;
+			$slug = Licensing_Config::FREEMIUS_SLUG;
 
 			foreach ( self::account_records() as $accounts ) {
 				if ( ! is_array( $accounts ) || empty( $accounts['sites'] ) || ! is_array( $accounts['sites'] ) ) {
@@ -617,13 +831,12 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 
 			// Check if activation was successful.
 			if ( is_object( $result ) && isset( $result->error ) ) {
-				$error_message = isset( $result->error->message )
-					? $result->error->message
-					: \__( 'License activation failed.', 'melapress-login-security' );
+				$error_message = self::get_activation_error_message( $result->error );
 
 				return array(
 					'success' => false,
 					'message' => $error_message,
+					'html'    => self::get_activation_error_html( $result->error ),
 				);
 			}
 
@@ -631,6 +844,64 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 			self::sync_premium_license();
 
 			return true;
+		}
+
+		/**
+		 * Returns the message of a Freemius API error.
+		 *
+		 * The license activation answers with the error as a plain string, for example "Your license has expired on ...",
+		 * while other API errors are objects with 'code' and 'message'.
+		 *
+		 * @param mixed $error - Error of the Freemius API answer.
+		 *
+		 * @return string $message - Error message, or a fallback text when the error has none.
+		 *
+		 * @since 2.5.0
+		 */
+		private static function get_activation_error_message( $error ): string {
+			$message = '';
+
+			if ( is_string( $error ) ) {
+				$message = $error;
+			} elseif ( is_object( $error ) && isset( $error->message ) ) {
+				$message = (string) $error->message;
+			}
+
+			if ( '' === trim( $message ) ) {
+				return \__( 'License activation failed.', 'melapress-login-security' );
+			}
+
+			return $message;
+		}
+
+		/**
+		 * Returns the message shown on the license page when Freemius refused to activate a license key.
+		 *
+		 * @param mixed $error - Error of the Freemius API answer: a string, or an object with 'code' and 'message'.
+		 *
+		 * @return string $html - Escaped HTML.
+		 *
+		 * @since 2.5.0
+		 */
+		public static function get_activation_error_html( $error ): string {
+			$code    = is_object( $error ) && isset( $error->code ) ? (string) $error->code : '';
+			$message = self::get_activation_error_message( $error );
+			$notices = Licensing_Config::LICENSE_NOTICES_CLASS;
+
+			if ( 'license_expired' === $code || false !== stripos( $message, 'expired' ) ) {
+				$text = sprintf(
+					/* translators: %s: renew license link */
+					\esc_html__( 'Your license has expired. To activate it, %s.', 'melapress-login-security' ),
+					$notices::get_link( Licensing_Config::MY_ACCOUNT_URL, \__( 'renew your license', 'melapress-login-security' ), true )
+				);
+			} elseif ( false !== stripos( $message, 'limit' ) && preg_match( '!\d+!', $message ) ) {
+				// The existing text for the activation limit, which also shows on the Freemius connect screen.
+				$text = self::limited_license_activation_error( \esc_html( $message ) );
+			} else {
+				$text = \esc_html( $message );
+			}
+
+			return $text . '<br>' . $notices::get_support_line();
 		}
 
 		/**
@@ -657,8 +928,8 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 			// $fs->delete_account_event();
 
 			// // Clear local premium status.
-			// \update_option( self::FS_WP2FAP_OPTION, 'no' );
-			// \delete_transient( self::FS_WP2FAP_OPTION );
+			// \update_option( Licensing_Config::FREEMIUS_PREMIUM_OPTION, 'no' );
+			// \delete_transient( Licensing_Config::FREEMIUS_PREMIUM_OPTION );
 
 			return true;
 		}
@@ -704,12 +975,12 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 */
 		public static function get_plugin_basename(): string {
 			if ( ! self::is_available() ) {
-				return plugin_basename( Licensing_Factory::PLUGIN_FILE );
+				return plugin_basename( Licensing_Config::PLUGIN_FILE );
 			}
 
 			$fs = self::plugin_freemius();
 			if ( null === $fs ) {
-				return plugin_basename( Licensing_Factory::PLUGIN_FILE );
+				return plugin_basename( Licensing_Config::PLUGIN_FILE );
 			}
 
 			return $fs->get_plugin_basename();
@@ -788,8 +1059,8 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 			require_once $freemius_path;
 
 			if ( function_exists( 'fs_dynamic_init' ) ) {
-				if ( ! defined( 'WP_FS__PRODUCT_' . Licensing_Factory::FREEMIUS_PLUGIN_ID . '_MULTISITE' ) ) {
-					define( 'WP_FS__PRODUCT_' . Licensing_Factory::FREEMIUS_PLUGIN_ID . '_MULTISITE', true );
+				if ( ! defined( 'WP_FS__PRODUCT_' . Licensing_Config::FREEMIUS_PLUGIN_ID . '_MULTISITE' ) ) {
+					define( 'WP_FS__PRODUCT_' . Licensing_Config::FREEMIUS_PLUGIN_ID . '_MULTISITE', true );
 				}
 
 				// Trial arguments.
@@ -799,17 +1070,17 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 				);
 
 				// Check anonymous mode.
-				$freemius_state = get_site_option( Licensing_Factory::FREEMIUS_INTERNAL_SLUG . '_freemius_state', 'anonymous' );
+				$freemius_state = get_site_option( Licensing_Config::FREEMIUS_INTERNAL_SLUG . '_freemius_state', 'anonymous' );
 				$is_anonymous   = 'anonymous' === $freemius_state || 'skipped' === $freemius_state;
 				$is_premium     = true;
 				$is_anonymous   = ( $is_premium ? false : $is_anonymous );
 
 				self::$freemius_instance = \fs_dynamic_init(
 					array(
-						'id'                  => Licensing_Factory::FREEMIUS_PLUGIN_ID,
-						'slug'                => Licensing_Factory::FREEMIUS_SLUG,
+						'id'                  => Licensing_Config::FREEMIUS_PLUGIN_ID,
+						'slug'                => Licensing_Config::FREEMIUS_SLUG,
 						'type'                => 'plugin',
-						'public_key'          => Licensing_Factory::FREEMIUS_PUBLIC_KEY,
+						'public_key'          => Licensing_Config::FREEMIUS_PUBLIC_KEY,
 						'premium_suffix'      => '(Premium)',
 						'is_premium'          => true,
 						// If your plugin is a serviceware, set this option to false.
@@ -819,7 +1090,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 						'has_affiliation'     => false,
 						'trial'               => $trial_args,
 						'menu'                => array(
-							'slug'        => Licensing_Factory::MENU_SLUG,
+							'slug'        => Licensing_Config::MENU_SLUG,
 							'support'     => false,
 							'affiliation' => false,
 							'network'     => true,
@@ -834,7 +1105,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 				 *
 				 * @since 2.0.0
 				 */
-				do_action( Licensing_Factory::FREEMIUS_INTERNAL_SLUG . '_freemius_loaded' );
+				do_action( Licensing_Config::FREEMIUS_INTERNAL_SLUG . '_freemius_loaded' );
 			}
 
 			return self::$freemius_instance;
@@ -846,7 +1117,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 * @return string
 		 */
 		private static function get_freemius_path(): string {
-			return Licensing_Factory::PLUGIN_PATH . DIRECTORY_SEPARATOR . implode(
+			return Licensing_Config::PLUGIN_PATH . DIRECTORY_SEPARATOR . implode(
 				DIRECTORY_SEPARATOR,
 				array(
 					'third-party',
@@ -866,7 +1137,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 * @return boolean
 		 */
 		public static function is_premium_freemius() {
-			return 'yes' === get_option( self::FS_WP2FAP_OPTION );
+			return 'yes' === get_option( Licensing_Config::FREEMIUS_PREMIUM_OPTION );
 		}
 
 		/**
@@ -881,7 +1152,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 				return;
 			}
 
-			$freemius_transient = get_transient( self::FS_WP2FAP_OPTION );
+			$freemius_transient = get_transient( Licensing_Config::FREEMIUS_PREMIUM_OPTION );
 			if ( false === $freemius_transient || ! in_array( $freemius_transient, array( 'yes', 'no' ) ) ) {
 				// transient expired or invalid.
 				self::sync_premium_license();
@@ -897,12 +1168,12 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 * @see WP2FA\Freemius\Freemius_Helper::maybe_sync_premium_license()
 		 */
 		public static function sync_premium_license() {
-			$option_name = self::FS_WP2FAP_OPTION;
+			$option_name = Licensing_Config::FREEMIUS_PREMIUM_OPTION;
 			$old_value   = \get_option( $option_name );
 
 			// The SDK, not has_active_valid_license() — see sdk_reports_valid_license().
 			if ( self::sdk_reports_valid_license() ) {
-				\update_option( self::FS_LAST_VALID_OPTION, time() );
+				\update_option( Licensing_Config::FREEMIUS_LAST_VALID_OPTION, time() );
 
 				if ( 'yes' !== $old_value ) {
 					\update_option( $option_name, 'yes' );
@@ -952,11 +1223,11 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 * @since 2.4.0
 		 */
 		private static function grace_period_expired(): bool {
-			$last_valid = (int) \get_option( self::FS_LAST_VALID_OPTION, 0 );
+			$last_valid = (int) \get_option( Licensing_Config::FREEMIUS_LAST_VALID_OPTION, 0 );
 
 			if ( $last_valid <= 0 ) {
 				$last_valid = time();
-				\update_option( self::FS_LAST_VALID_OPTION, $last_valid );
+				\update_option( Licensing_Config::FREEMIUS_LAST_VALID_OPTION, $last_valid );
 			}
 
 			return ( time() - $last_valid ) > self::CHECK_GRACE_PERIOD;
@@ -979,7 +1250,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 			}
 
 			// Only act when the request targets the (potentially removed) account page.
-			$menu_slug = Licensing_Factory::MENU_SLUG;
+			$menu_slug = Licensing_Config::MENU_SLUG;
 			if ( ! isset( $_GET['page'] ) || $menu_slug . '-account' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				return;
 			}
@@ -996,9 +1267,9 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 			}
 
 			// Clean up provider data.
-			\delete_option( Licensing_Factory::PROVIDER_OPTION );
-			\update_option( self::FS_WP2FAP_OPTION, 'no' );
-			\delete_transient( self::FS_WP2FAP_OPTION );
+			\delete_option( Licensing_Config::PROVIDER_OPTION );
+			\update_option( Licensing_Config::FREEMIUS_PREMIUM_OPTION, 'no' );
+			\delete_transient( Licensing_Config::FREEMIUS_PREMIUM_OPTION );
 
 			// Redirect to the plugin's main page.
 			$admin_url = \is_multisite() ? \network_admin_url( 'admin.php?page=' . $menu_slug ) : \admin_url( 'admin.php?page=' . $menu_slug );
@@ -1020,11 +1291,11 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 * @since 3.3.0
 		 */
 		public static function on_account_disconnect() {
-			\delete_option( Licensing_Factory::PROVIDER_OPTION );
-			\update_option( self::FS_WP2FAP_OPTION, 'no' );
-			\delete_transient( self::FS_WP2FAP_OPTION );
+			\delete_option( Licensing_Config::PROVIDER_OPTION );
+			\update_option( Licensing_Config::FREEMIUS_PREMIUM_OPTION, 'no' );
+			\delete_transient( Licensing_Config::FREEMIUS_PREMIUM_OPTION );
 
-			$menu_slug = Licensing_Factory::MENU_SLUG;
+			$menu_slug = Licensing_Config::MENU_SLUG;
 			$admin_url = \is_multisite() ? \network_admin_url( 'admin.php?page=' . $menu_slug ) : \admin_url( 'admin.php?page=' . $menu_slug );
 			\wp_safe_redirect( $admin_url );
 			exit;
@@ -1042,9 +1313,9 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 * @since 3.3.0
 		 */
 		public static function on_license_deactivation() {
-			// \delete_option( Licensing_Factory::PROVIDER_OPTION );
-			\update_option( self::FS_WP2FAP_OPTION, 'no' );
-			\delete_transient( self::FS_WP2FAP_OPTION );
+			// \delete_option( Licensing_Config::PROVIDER_OPTION );
+			\update_option( Licensing_Config::FREEMIUS_PREMIUM_OPTION, 'no' );
+			\delete_transient( Licensing_Config::FREEMIUS_PREMIUM_OPTION );
 		}
 
 		/**
@@ -1070,7 +1341,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 			$result .= ',<br>';
 			$result .= esc_html__( 'Never miss an important update! Opt-in to our security and feature updates notifications, and non-sensitive diagnostic tracking with freemius.com.', 'melapress-login-security' ) .
 			$result .= '<br /><br /><strong>' . esc_html__( 'Note: ', 'melapress-login-security' ) . '</strong>';
-			$result .= esc_html( Licensing_Factory::OPTIN_DISCLAIMER );
+			$result .= esc_html( Licensing_Config::OPTIN_DISCLAIMER );
 
 			return $result;
 		}
@@ -1101,11 +1372,11 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 				esc_html__( 'Please help us improve %1$s! If you opt-in, some non-sensitive data about your usage of %2$s will be sent to %3$s, a diagnostic tracking service we use. If you skip this, that\'s okay! %2$s will still work just fine.', 'melapress-login-security' ) .
 				'<strong>' . $plugin_title . '</strong>',
 				'<strong>' . $plugin_title . '</strong>',
-				'<a href="' . esc_url( Licensing_Factory::FREEMIUS_OPTIN_URL ) . '" target="_blank" tabindex="1">freemius.com</a>',
+				'<a href="' . esc_url( Licensing_Config::FREEMIUS_OPTIN_URL ) . '" target="_blank" tabindex="1">freemius.com</a>',
 				'<strong>' . $plugin_title . '</strong>'
 			);
 			$result .= '<br /><br /><strong>' . esc_html__( 'Note: ', 'melapress-login-security' ) . '</strong>';
-			$result .= esc_html( Licensing_Factory::OPTIN_DISCLAIMER );
+			$result .= esc_html( Licensing_Config::OPTIN_DISCLAIMER );
 
 			return $result;
 		}
@@ -1200,9 +1471,9 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 		 * @since 2.0.0
 		 */
 		public static function maybe_redirect_to_external_pricing_page() {
-			$pricing_page = Licensing_Factory::MENU_SLUG . '-pricing';
+			$pricing_page = Licensing_Config::MENU_SLUG . '-pricing';
 			if ( array_key_exists( 'page', $_GET ) && $pricing_page === \wp_unslash( $_GET['page'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-				\wp_redirect( Licensing_Factory::FREEMIUS_PRICING_REDIRECT_URL ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- intentional external redirect to configured URL.
+				\wp_redirect( Licensing_Config::FREEMIUS_PRICING_REDIRECT_URL ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- intentional external redirect to configured URL.
 				exit;
 			}
 		}
@@ -1224,7 +1495,7 @@ if ( ! class_exists( '\MLS\Licensing\Freemius_Provider' ) ) {
 					'few-plugin-tweaks' => sprintf(
 						/* translators: 1: plugin name, 2: activation link */
 						__( 'You need to activate the license key to use %1$s. %%2$s', 'melapress-login-security' ),
-						Licensing_Factory::PLUGIN_NAME
+						Licensing_Config::PLUGIN_NAME
 					),
 					'optin-x-now'       => __( 'Activate the license key now', 'melapress-login-security' ),
 				)

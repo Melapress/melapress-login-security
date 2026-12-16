@@ -1,11 +1,10 @@
 /**
- * Melapress Licensing Form Styles.
+ * License page styles.
  *
- * Reusable license activation/management card design.
- * Include this CSS in any Melapress plugin's licensing page.
+ * Shared licensing code: the "mls-license-" prefix matches Licensing_Config::SLUG_PREFIX, and is replaced
+ * together with the namespace and text domain when the Core folder is copied to another plugin.
  *
- * @package Melapress\Licensing
- * @since   1.0.0
+ * @since 2.5.0
  */
 
 .mls-license-wrap {
@@ -187,6 +186,16 @@
 	background: #996800;
 }
 
+.mls-license-badge--locked {
+	color: #8a2424;
+	background: #fcf0f1;
+	border: 1px solid #f86368;
+}
+
+.mls-license-badge--locked::before {
+	background: #d63638;
+}
+
 .mls-license-footer {
 	font-size: 13px;
 	color: #646970;
@@ -341,4 +350,100 @@
 .mls-license-progress progress::-moz-progress-bar {
 	background: #2271b1;
 	border-radius: 4px;
+}
+
+.mls-license-actions .mls-license-btn-secondary:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+.mls-license-notice--warning {
+	display: block;
+	background: #fcf9e8;
+	border: 1px solid #f5e6ab;
+	color: #996800;
+}
+
+/* Deactivation confirmation prompt */
+.mls-license-dialog {
+	max-width: 512px;
+	width: calc(100% - 32px);
+	padding: 0;
+	border: 1px solid #e0e0e0;
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+	text-align: left;
+}
+
+/* The padding is on the content, so a click inside the box never targets the dialog itself (only the backdrop does). */
+.mls-license-dialog-content {
+	padding: 32px;
+}
+
+.mls-license-dialog::backdrop {
+	background: rgba(0, 0, 0, 0.5);
+}
+
+.mls-license-dialog h3 {
+	font-size: 18px;
+	font-weight: 600;
+	color: #1d2327;
+	margin: 0 0 12px;
+	line-height: 1.4;
+}
+
+.mls-license-dialog p {
+	font-size: 15px;
+	color: #3c434a;
+	margin: 0 0 24px;
+	line-height: 1.5;
+}
+
+.mls-license-dialog-content > div {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.mls-license-dialog .mls-license-btn {
+	height: 36px;
+	padding: 0 16px;
+	font-size: 13px;
+	font-weight: 600;
+	color: #fff;
+	background: #2271b1;
+	border: 1px solid #2271b1;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.mls-license-dialog .mls-license-btn:hover {
+	background: #135e96;
+	border-color: #135e96;
+}
+
+.mls-license-dialog .mls-license-btn-secondary {
+	height: 36px;
+	padding: 0 16px;
+	font-size: 13px;
+	font-weight: 500;
+	color: #2271b1;
+	background: #f6f7f7;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.mls-license-dialog .mls-license-btn-cancel {
+	color: #d63638;
+	background: #fcf0f1;
+	border-color: #facfd2;
+}
+
+.mls-license-dialog .mls-license-btn-cancel:hover {
+	background: #f7e1e2;
+	border-color: #d63638;
+	color: #b32d2e;
 }

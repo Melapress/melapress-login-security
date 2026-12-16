@@ -448,6 +448,10 @@ if ( ! class_exists( '\MLS\Helpers\UserImporter' ) ) {
 				wp_send_json_error( esc_html__( 'Nonce Verification Failed.', 'melapress-login-security' ) );
 			}
 
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				\MLS\Licensing\Licensing_Factory::send_read_only_error();
+			}
+
 			$results = array(
 				'username,email',
 			);
@@ -523,6 +527,10 @@ if ( ! class_exists( '\MLS\Helpers\UserImporter' ) ) {
 			// Temporary_Logins::create_new_user() already performs.
 			if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'create_users' ) || ! current_user_can( 'promote_users' ) || empty( $nonce ) || ! wp_verify_nonce( $nonce, 'mls-export-settings' ) || empty( $_POST['username'] ) ) {
 				wp_send_json_error( esc_html__( 'Nonce Verification Failed.', 'melapress-login-security' ) );
+			}
+
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				\MLS\Licensing\Licensing_Factory::send_read_only_error();
 			}
 
 			$new_user_role = isset( $_POST['role'] ) && ! empty( $_POST['role'] ) ? \sanitize_key( \wp_unslash( $_POST['role'] ) ) : 'subscriber';

@@ -52,7 +52,14 @@ jQuery( document ).ready( function( $ ) {
 					alert( response.data.message );
 					$save.prop( 'disabled', false );
 				}
-			} ).fail( function() {
+			} ).fail( ( xhr ) => {
+				// A refused request, for example while the license is locked, answers with an error status and a message.
+				const message = xhr?.responseJSON?.data?.message;
+
+				if ( message ) {
+					alert( message );
+				}
+
 				$save.prop( 'disabled', false );
 			} );
 		} );
@@ -113,7 +120,14 @@ jQuery( document ).ready( function( $ ) {
 				alert( response.data.message );
 				$button.prop( 'disabled', false );
 			}
-		} ).fail( function() {
+		} ).fail( ( xhr ) => {
+			// A refused request, for example while the license is locked, answers with an error status and a message.
+			const message = xhr?.responseJSON?.data?.message;
+
+			if ( message ) {
+				alert( message );
+			}
+
 			$button.prop( 'disabled', false );
 		} );
 	} );

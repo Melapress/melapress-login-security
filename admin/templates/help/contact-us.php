@@ -33,8 +33,8 @@ require_once 'sidebar.php';
 		}
 	</style>
 	<?php
-	if ( strtolower( 'freemius' ) === strtolower( Licensing_Factory::get_provider_type() ) ) {
-		$freemius_id = Licensing_Factory::provider_call( 'get_id' );
+	if ( 'freemius' === Licensing_Factory::get_provider_name() ) {
+		$freemius_id = \MLS\Licensing\Freemius_Provider::get_id();
 		$vars        = array( 'id' => $freemius_id );
 		if ( function_exists( 'fs_get_template' ) ) {
 			echo fs_get_template( 'contact.php', $vars ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

@@ -1106,9 +1106,15 @@ if ( ! class_exists( '\MLS\MLS_Options' ) ) {
 		 *
 		 * @param array $options The options array to save.
 		 *
+		 * @return bool $saved - Whether the option changed; false while the settings are read-only.
+		 *
 		 * @since 2.0.0
 		 */
 		public function mls_save_setting( $options ) {
+			// The settings are read-only while the license is locked.
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				return false;
+			}
 
 			if ( isset( $options['from_email'] ) && $options['from_email'] ) {
 				$options['from_email'] = \sanitize_email( $options['from_email'] );
@@ -1147,6 +1153,10 @@ if ( ! class_exists( '\MLS\MLS_Options' ) ) {
 		 * @since 2.0.0
 		 */
 		public function mls_save_policy( $options ) {
+			// The policies are read-only while the license is locked.
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				return false;
+			}
 
 			$options = self::refactor( $options );
 			// We need options, not default options here in wp_parse_args.

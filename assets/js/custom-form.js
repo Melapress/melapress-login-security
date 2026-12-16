@@ -14,19 +14,60 @@
 		inputEvent = 'keyup';
 	}
 
+	// Password rule keys that have a hint in the password policy hints.
+	const mlsAllowedErrorKeys = [ 'mix_case', 'upper_case', 'lower_case', 'numeric', 'special_chars', 'exclude_special_chars', 'length', 'username', 'history', 'strength' ];
+
+	/**
+	 * Appends an error message as plain text followed by a line break.
+	 * The text is read from the page, so it is never parsed as HTML.
+	 *
+	 * @param {jQuery} $container - Element that shows the errors.
+	 * @param {string} text       - Error message.
+	 */
+	const mlsAppendErrorText = ( $container, text ) => {
+		$container.append( document.createTextNode( text ) ).append( jQuery( '<br>' ) );
+	};
+
+	/**
+	 * The plugin's own password hints, parsed once into an inert document, so nothing in them runs or loads.
+	 * Hint text is read from here, never from the page, which a post author can write to.
+	 */
+	const mlsPolicyDocument = new DOMParser().parseFromString(
+		( window.PPM_Custom_Form && 'string' === typeof PPM_Custom_Form.policy ) ? PPM_Custom_Form.policy : '',
+		'text/html'
+	);
+
+	/**
+	 * Returns the hint text of a password rule from the plugin's own hints.
+	 *
+	 * @param {string} errorKey - Password rule key, from mlsAllowedErrorKeys.
+	 *
+	 * @return {string} Hint text, or an empty string when the rule has no hint.
+	 */
+	const mlsHintText = ( errorKey ) => {
+		const hint = mlsPolicyDocument.querySelector( '.pass-strength-result .' + errorKey );
+
+		return hint ? hint.textContent.trim() : '';
+	};
+
 	// Memebrpress reg.
 	if ( jQuery( '.mls_pw_errors' ).length ) {
-		setTimeout(() => {
-			var errorString = jQuery( '.mls_pw_errors' ).attr( 'data-error-keys' );
-			var errorArray = errorString.split(',');
-			jQuery( '.mls_pw_errors' ).html( '' )
-			jQuery.each( errorArray, function ( index, value ) {
-				var errText = jQuery( '.pass-strength-result .' + jQuery.trim( value ) ).text();
-				if ( 'undefined' !== typeof errText ) {
-					jQuery( '.mls_pw_errors' ).append( errText + '<br>' );					
+		setTimeout( () => {
+			const $errors     = jQuery( '.mls_pw_errors' );
+			const errorString = $errors.attr( 'data-error-keys' ) || '';
+
+			$errors.html( '' );
+
+			errorString.split( ',' ).forEach( ( value ) => {
+				const errorKey = value.trim();
+
+				if ( ! mlsAllowedErrorKeys.includes( errorKey ) ) {
+					return;
 				}
-			});		
-		}, 50);
+
+				mlsAppendErrorText( $errors, mlsHintText( errorKey ) );
+			} );
+		}, 50 );
 	}
 
 	if ( jQuery( '.mp-hide-pw' ).length ) {
@@ -43,19 +84,19 @@
 			if ( window.location.href.indexOf( 'error=password_reset_empty&') > -1) {
 				var isIt = window.location.href.split("error=password_reset_empty&");
 				var isItReally = isIt[1].split('&')[0];
-				var errorArray = isItReally.split(',');
-				var allowedClasses = ['mix_case', 'upper_case', 'lower_case', 'numeric', 'special_chars', 'length', 'username', 'history'];
-				jQuery( '.pmpro-login .pmpro_error' ).html( '' );
-				jQuery.each( errorArray, function ( index, value ) {
-					var trimmedValue = jQuery.trim( value );
-					if ( allowedClasses.indexOf( trimmedValue ) === -1 ) {
+				const $errors = jQuery( '.pmpro-login .pmpro_error' );
+
+				$errors.html( '' );
+
+				isItReally.split( ',' ).forEach( ( value ) => {
+					const errorKey = value.trim();
+
+					if ( ! mlsAllowedErrorKeys.includes( errorKey ) ) {
 						return;
 					}
-					var errText = jQuery( '.pass-strength-result .' + trimmedValue ).text();
-					if ( 'undefined' !== typeof errText ) {
-						jQuery( '.pmpro-login .pmpro_error' ).append( errText + '<br>' );					
-					}
-				});	
+
+					mlsAppendErrorText( $errors, mlsHintText( errorKey ) );
+				} );
 			}
 		}, 50);
 	}	
@@ -65,19 +106,19 @@
 			if ( window.location.href.indexOf( 'error=mls_error&') > -1 ) {
 				var isIt = window.location.href.split("error=mls_error&");
 				var isItReally = isIt[1].split('&')[0];
-				var errorArray = isItReally.split(',');
-				var allowedClasses = ['mix_case', 'upper_case', 'lower_case', 'numeric', 'special_chars', 'length', 'username', 'history'];
 				jQuery( '.profilepress-myaccount-change-password' ).prepend( '<div class="profilepress-myaccount-alert pp-alert-danger" role="alert"></div>' );
-				jQuery.each( errorArray, function ( index, value ) {
-					var trimmedValue = jQuery.trim( value );
-					if ( allowedClasses.indexOf( trimmedValue ) === -1 ) {
+
+				const $errors = jQuery( '.profilepress-myaccount-alert' );
+
+				isItReally.split( ',' ).forEach( ( value ) => {
+					const errorKey = value.trim();
+
+					if ( ! mlsAllowedErrorKeys.includes( errorKey ) ) {
 						return;
 					}
-					var errText = jQuery( '.pass-strength-result .' + trimmedValue ).text();
-					if ( 'undefined' !== typeof errText ) {
-						jQuery( '.profilepress-myaccount-alert' ).append( errText + '<br>' );					
-					}
-				});	
+
+					mlsAppendErrorText( $errors, mlsHintText( errorKey ) );
+				} );
 			}
 		}, 50);
 	}
@@ -87,13 +128,17 @@
 	 * Selectors are only looked up with mls_find(), so they are never parsed as HTML.
 	 */
 	const setupBaseCustomForm = () => {
-		if ( PPM_Custom_Form.element.length > 0 ) {
-			const $element = mls_find( PPM_Custom_Form.element );
+		const $element = mls_find( PPM_Custom_Form.element );
+
+		// Only act when the form is on this page.
+		if ( $element.length ) {
+			wp.passwordStrength.loadZxcvbn();
 
 			jQuery( PPM_Custom_Form.policy ).insertAfter( $element );
 			$element.val( '' ).on( inputEvent + ' pwupdate', function ( e ) {
 				check_pass_strength( PPM_Custom_Form );
 			} );
+			mls_recheck_when_zxcvbn_loads( $element );
 			jQuery( '.pass-strength-result' ).show();
 
 			// Hide any elements by the classes/IDs supplied.
@@ -135,12 +180,35 @@ function mls_find( selector ) {
 	}
 }
 
+/**
+ * Checks a password field again once zxcvbn has loaded, when it already has a value, so the hints and the
+ * submit button don't keep the state from before the strength could be measured.
+ *
+ * @param {jQuery} $field - Password field bound to check_pass_strength().
+ */
+function mls_recheck_when_zxcvbn_loads( $field ) {
+	if ( 'undefined' !== typeof window.zxcvbn ) {
+		return;
+	}
+
+	document.addEventListener( 'mls-zxcvbn-loaded', () => {
+		$field.filter( ( index, field ) => '' !== field.value ).trigger( 'pwupdate' );
+	}, { once: true } );
+}
+
 function setup_custom_forms_arr( customForm, PPM_Custom_Form ) {
 
 	if ( jQuery( 'div.pass-strength-result' ).length ) {
 		// We are there - bounce.
 		return;
 	}
+
+	// Only act when this form's password field is on the page, so pages without the form are left as they are.
+	if ( ! mls_find( customForm.form_selector + ' ' + customForm.pw_field_selector ).length ) {
+		return;
+	}
+
+	wp.passwordStrength.loadZxcvbn();
 
 	var policy = PPM_Custom_Form.policy;
 	var PPM_Custom_Form = customForm;
@@ -227,6 +295,7 @@ function setup_custom_forms_arr( customForm, PPM_Custom_Form ) {
 		}
 		check_pass_strength( PPM_Custom_Form, true );
 	} );
+	mls_recheck_when_zxcvbn_loads( mls_find( PPM_Custom_Form.element ) );
 
 	jQuery( '.pass-strength-result' ).show();
 
@@ -280,33 +349,30 @@ function check_pass_strength( form, is_known_single = false ) {
 
 	strength = wp.passwordStrength.policyCheck( pass1, wp.passwordStrength.userInputDisallowedList(), pass1 );
 
-	var errors = '';
-	var err_pfx = '';
-	var err_sfx = '';
-	var ErrorData = [];
+	// Rule keys that failed. The strength entry holds the zxcvbn score, not a key, so it is checked on its own.
+	const failedRules = [];
 
-	if ( !jQuery.isEmptyObject( wp.passwordStrength.policyFails ) ) {
-		err_pfx = "<ul>";
-		err_sfx = "</ul>";
-	}
-	jQuery.each( wp.passwordStrength.policyFails, function( $namespace, $value ) {
-		errors = errors + '<li>' + ppmJSErrors[$namespace] + '</li>';
-		ErrorData.push( $value );
-	} );
-	errors = err_pfx + errors + err_sfx;
-
-	if ( ErrorData.length == 0 ) {
-		mls_find( selectPrefix +'.pass-strength-result li' ).css('color', '#21760c');
-	} else {
-		jQuery.each( ErrorData, function( i, val ) {
-			if ( mls_find( selectPrefix +'.pass-strength-result li' ).hasClass( val ) ) {
-				mls_find( selectPrefix +'.pass-strength-result li.' + val ).css('color', '#F00');
-			} else {
-				mls_find( selectPrefix +'.pass-strength-result li' ).css('color', '#21760c');
+	jQuery.each( wp.passwordStrength.policyFails, ( namespace, value ) => {
+		if ( 'strength' === namespace ) {
+			// policyCheck() maps scores 2 and 3 to 4, so 0 and 1 are the weak ones.
+			if ( 0 === value || 1 === value ) {
+				failedRules.push( 'strength' );
 			}
-		} );
-	}
-	if ( ErrorData.length <= 1 ) {
+
+			return;
+		}
+
+		failedRules.push( value );
+	} );
+
+	// All hints pass, then the failed ones are marked.
+	mls_find( selectPrefix + '.pass-strength-result li' ).css( 'color', '#21760c' );
+
+	failedRules.forEach( ( rule ) => {
+		mls_find( selectPrefix + '.pass-strength-result li.' + rule ).css( 'color', '#F00' );
+	} );
+
+	if ( 0 === failedRules.length ) {
 		mls_find( selectPrefix + "input[type*='submit'], " + selectPrefix + "button" ).not( '.mp-hide-pw' ).not( '.gform_show_password' ).prop( "disabled", false ).removeClass( 'button-disabled' );
 		if ( 'learndash' === form.type_custom_form ) {
 			mls_find( selectPrefix +  "#wp-submit-register").css({'pointer-events': 'auto', 'cursor': 'auto'});
