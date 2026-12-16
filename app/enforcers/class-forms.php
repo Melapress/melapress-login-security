@@ -186,6 +186,7 @@ if ( ! class_exists( '\MLS\Forms' ) ) {
 		 * @return void
 		 *
 		 * @since 2.0.0
+		 * @since 2.5.0 - zxcvbn is loaded by the script once a form is found, not on every page.
 		 */
 		public function enable_custom_form( $shortcode_attributes = array() ) {
 			$custom_form = array();
@@ -254,8 +255,13 @@ if ( ! class_exists( '\MLS\Forms' ) ) {
 
 				wp_deregister_script( 'password-strength-meter' );
 
-				wp_register_script( 'password-strength-meter', MLS_PLUGIN_URL . 'assets/js/password-strength-meter.js', array( 'jquery', 'zxcvbn-async' ), MLS_VERSION, 1 );
+				/**
+				 * With an integration on, this runs on every front-end page. zxcvbn is not a dependency, so it isn't
+				 * loaded on every page: the script adds core's zxcvbn file itself once a form is found.
+				 */
+				wp_register_script( 'password-strength-meter', MLS_PLUGIN_URL . 'assets/js/password-strength-meter.js', array( 'jquery' ), MLS_VERSION, 1 );
 
+				wp_localize_script( 'password-strength-meter', 'mlsZxcvbnSettings', array( 'src' => self::get_zxcvbn_src() ) );
 				wp_localize_script( 'password-strength-meter', 'pws_l10n', \MLS\MLS_Messages::$pws_l10n );
 				wp_localize_script( 'password-strength-meter', 'ppmPolicyRules', \MLS\MLS_Regex::get_rules() );
 				wp_localize_script( 'password-strength-meter', 'ppmUserDetails', array( 'current_user_login' => $current_user->user_login ) );
@@ -292,6 +298,30 @@ if ( ! class_exists( '\MLS\Forms' ) ) {
 
 				$this->add_frontend_css();
 			}
+		}
+
+		/**
+		 * Returns the URL of core's zxcvbn file, as core's zxcvbn-async loader uses it.
+		 *
+		 * Read from the settings core localizes on the zxcvbn-async script, so a site that changed them is
+		 * followed. Falls back to the file in wp-includes, where core keeps it by default.
+		 *
+		 * @return string $src - URL of zxcvbn.min.js.
+		 *
+		 * @since 2.5.0
+		 */
+		private static function get_zxcvbn_src(): string {
+			$data = \wp_scripts()->get_data( 'zxcvbn-async', 'data' );
+
+			if ( is_string( $data ) && 1 === preg_match( '/_zxcvbnSettings\s*=\s*(\{.*?\})\s*;/s', $data, $matches ) ) {
+				$settings = json_decode( $matches[1], true );
+
+				if ( is_array( $settings ) && ! empty( $settings['src'] ) && is_string( $settings['src'] ) ) {
+					return \esc_url_raw( $settings['src'] );
+				}
+			}
+
+			return \includes_url( '/js/zxcvbn.min.js' );
 		}
 
 		/**

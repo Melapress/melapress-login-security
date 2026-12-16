@@ -51,7 +51,8 @@ $form_class = ( $sidebar_required ) ? 'sidebar-present' : 'sidebar-present';
 				<input id="_mls_global_reset_button" type="submit"
 						name="_mls_global_reset_button"
 						class="button-secondary"
-						value="<?php esc_attr_e( "Reset All Users' Passwords", 'melapress-login-security' ); ?>"/>
+						value="<?php esc_attr_e( "Reset All Users' Passwords", 'melapress-login-security' ); ?>"
+						<?php \disabled( \MLS\Licensing\Licensing_Factory::is_read_only() ); ?>/>
 				<p class="description"></p>
 			</div>
 		</div>

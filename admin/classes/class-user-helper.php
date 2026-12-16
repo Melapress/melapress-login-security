@@ -245,6 +245,11 @@ if ( ! class_exists( '\MLS\Admin\User_Helper' ) ) {
 				return $actions;
 			}
 
+			// Locking and unlocking here is not available while the license is locked; the Locked Users screen still unlocks.
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				return $actions;
+			}
+
 			$is_inactive = (bool) OptionsHelper::is_user_locked_by_any_mechanism( $user->ID, 'any' );
 
 			// You can not lock your own account.
@@ -281,6 +286,10 @@ if ( ! class_exists( '\MLS\Admin\User_Helper' ) ) {
 		 * @since 2.0.0
 		 */
 		public static function register_bulk_actions( $bulk_actions ) {
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				return $bulk_actions;
+			}
+
 			$bulk_actions['mls_lock_users']   = \esc_html__( 'Lock Users', 'melapress-login-security' );
 			$bulk_actions['mls_unlock_users'] = \esc_html__( 'Unlock Users', 'melapress-login-security' );
 			return $bulk_actions;
@@ -304,6 +313,10 @@ if ( ! class_exists( '\MLS\Admin\User_Helper' ) ) {
 			}
 
 			if ( empty( $user_ids ) || ! is_array( $user_ids ) ) {
+				return $redirect_to;
+			}
+
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
 				return $redirect_to;
 			}
 
@@ -615,8 +628,8 @@ if ( ! class_exists( '\MLS\Admin\User_Helper' ) ) {
 				return;
 			}
 
-			// Handle quick action redirects.
-			if ( isset( $_GET['action'], $_GET['user_id'], $_GET['_wpnonce'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			// Handle quick action redirects. Not available while the license is locked.
+			if ( isset( $_GET['action'], $_GET['user_id'], $_GET['_wpnonce'] ) && ! \MLS\Licensing\Licensing_Factory::is_read_only() ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				$action  = \sanitize_text_field( \wp_unslash( $_GET['action'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 				$user_id = (int) $_GET['user_id'];
 				$nonce   = \sanitize_text_field( \wp_unslash( $_GET['_wpnonce'] ) );

@@ -155,6 +155,11 @@ if ( ! class_exists( '\MLS\Crons\SummaryEmail' ) ) {
 				if ( ! current_user_can( 'manage_options' ) ) {
 					wp_die( -1, 403 );
 				}
+
+				// Sending the summary on demand is a settings action, read-only while the license is locked. The cron still sends it.
+				if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+					\MLS\Licensing\Licensing_Factory::send_read_only_error();
+				}
 			}
 
 			// Setup the basics.

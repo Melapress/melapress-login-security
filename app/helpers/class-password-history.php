@@ -43,8 +43,7 @@ if ( ! class_exists( '\MLS\Password_History' ) ) {
 		public static function hook() {
 			add_action( 'user_register', array( __CLASS__, 'user_register' ) );
 			add_action( 'invite_user', array( __CLASS__, 'ppm_invite_user' ), 10, 3 );
-			add_action( 'profile_update', array( __CLASS__, 'user_register' ) );
-
+			add_action( 'profile_update', array( __CLASS__, 'user_register' ), 10, 2 );
 			// Custom additional hook for users with bespoke processes for creating users.
 			add_action( 'mls_apply_forced_reset_usermeta', array( __CLASS__, 'apply_forced_reset_usermeta' ) );
 		}
@@ -246,6 +245,7 @@ if ( ! class_exists( '\MLS\Password_History' ) ) {
 
 			// Remove password expired flag.
 			delete_user_meta( $user->ID, MLS_PASSWORD_EXPIRED_META_KEY, '1' );
+			self::end_admin_reset( (int) $user->ID, (string) $new_pass );
 			delete_user_meta( $user->ID, MLS_EXPIRED_EMAIL_SENT_META_KEY );
 			delete_user_meta( $user->ID, MLS_DELAYED_RESET_META_KEY, '1' );
 			delete_user_meta( $user->ID, MLS_NEW_USER_META_KEY );
@@ -263,15 +263,68 @@ if ( ! class_exists( '\MLS\Password_History' ) ) {
 		}
 
 		/**
+		 * Removes the expired and reset flags once the user has a new password.
+		 *
+		 * @param int    $user_id      - User ID.
+		 * @param string $new_password - Plaintext new password, when known. Without it the administrator reset stays and the login decides.
+		 *
+		 * @return void
+		 *
+		 * @since 2.5.0
+		 */
+		public static function clear_reset_state( int $user_id, string $new_password = '' ) {
+			delete_user_meta( $user_id, MLS_PASSWORD_EXPIRED_META_KEY, '1' );
+			delete_user_meta( $user_id, MLS_DELAYED_RESET_META_KEY, '1' );
+			// Delete the last expiry time as the password is being updated.
+			delete_user_meta( $user_id, MLS_PREFIX . '_' . self::LAST_EXPIRY_TIME_KEY );
+
+			self::end_admin_reset( $user_id, $new_password );
+		}
+
+		/**
+		 * Ends an administrator's reset when the new password is a different one.
+		 *
+		 * The same password saved again gets a new hash, so only the plaintext tells it apart from a new password.
+		 *
+		 * @param int    $user_id      - User ID.
+		 * @param string $new_password - Plaintext new password, or an empty string when it isn't known.
+		 *
+		 * @return void
+		 *
+		 * @since 2.5.0
+		 */
+		public static function end_admin_reset( int $user_id, string $new_password ) {
+			if ( '' === $new_password ) {
+				return;
+			}
+
+			$admin_reset_hash = (string) get_user_meta( $user_id, MLS_ADMIN_RESET_META_KEY, true );
+
+			if ( '' === $admin_reset_hash ) {
+				return;
+			}
+
+			// The old password set again doesn't end the reset.
+			if ( strlen( $admin_reset_hash ) > 1 && \wp_check_password( $new_password, $admin_reset_hash, $user_id ) ) {
+				return;
+			}
+
+			// Only the marker that was checked goes, so a newer reset written meanwhile stays.
+			delete_user_meta( $user_id, MLS_ADMIN_RESET_META_KEY, $admin_reset_hash );
+		}
+
+		/**
 		 * Pushes password updated on profile to history
 		 *
-		 * @param int $user_id - User ID.
+		 * @param int           $user_id       - User ID.
+		 * @param \WP_User|null $old_user_data - The user before the profile update, null on registration.
 		 *
 		 * @return void
 		 *
 		 * @since 2.0.0
+		 * @since 2.5.0 - The reset flags are cleared only when the password hash changes.
 		 */
-		public static function user_register( $user_id ) {
+		public static function user_register( $user_id, $old_user_data = null ) {
 
 			$userdata = get_userdata( $user_id );
 			$password = $userdata->user_pass;
@@ -290,14 +343,15 @@ if ( ! class_exists( '\MLS\Password_History' ) ) {
 			// Apply last active time.
 			update_user_meta( $user_id, MLS_PREFIX . '_last_activity', current_time( 'timestamp' ) ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
 
-			// If check current running action `profile_update` AND that a
-			// password is set.
-			if ( doing_action( 'profile_update' ) && false !== isset( $_POST['pass1'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
-				// Remove password expired flags.
-				delete_user_meta( $userdata->ID, MLS_PASSWORD_EXPIRED_META_KEY, '1' );
-				delete_user_meta( $userdata->ID, MLS_DELAYED_RESET_META_KEY, '1' );
-				// delete the last expiry time as password is being updated.
-				delete_user_meta( $userdata->ID, MLS_PREFIX . '_' . self::LAST_EXPIRY_TIME_KEY );
+			/**
+			 * Only a real password change ends a reset. The profile form posts an empty pass1 on every save,
+			 * while wp_update_user() and the REST users endpoint change the password without it. The plaintext
+			 * isn't known here, so an administrator's reset stays until the first login with the new password.
+			 */
+			$is_password_changed = $old_user_data instanceof \WP_User && $old_user_data->user_pass !== $userdata->user_pass;
+
+			if ( doing_action( 'profile_update' ) && $is_password_changed ) {
+				self::clear_reset_state( (int) $userdata->ID );
 			}
 
 			// If check current running action `profile_update`.

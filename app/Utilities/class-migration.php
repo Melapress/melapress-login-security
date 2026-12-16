@@ -168,6 +168,216 @@ if ( ! class_exists( '\MLS\Migration' ) ) {
 		}
 
 		/**
+		 * Migration for version up to 2.5.0.
+		 *
+		 * Copies the network's license options to network-wide storage. See copy_license_options_to_network().
+		 * Cleans the inactive users list. See clean_inactive_users_list().
+		 *
+		 * @return void
+		 *
+		 * @since 2.5.0
+		 */
+		protected static function migrate_up_to_250() {
+			self::copy_license_options_to_network();
+
+			self::convert_network_activations();
+
+			self::store_locked_reason();
+
+			self::clean_inactive_users_list();
+		}
+
+		/**
+		 * Rebuilds the inactive users list from the users that are locked.
+		 *
+		 * Before 2.5.0 the inactive users check added users to the list without checking for duplicates, so on sites
+		 * with many users the list grew to many MB and unlocking a user ran out of memory. The list is rebuilt from the
+		 * users that have the inactive flag or a manual lock, read with one query, which also drops deleted and already
+		 * unlocked users. The old list is deleted without being read: loading and replacing a list that big would run
+		 * out of memory here too. When no role has the inactive users policy on, the inactive flags are cleared first.
+		 *
+		 * @return void
+		 *
+		 * @throws \RuntimeException - When the database read or write fails, so the version isn't recorded and the migration runs again.
+		 *
+		 * @since 2.5.0
+		 */
+		private static function clean_inactive_users_list() {
+			global $wpdb;
+
+			/**
+			 * With the policy off everywhere the inactive users check never runs, so it can't clear old flags. They are
+			 * cleared here, and only manual locks stay listed.
+			 */
+			if ( ! self::is_inactive_policy_enabled_for_any_role() ) {
+				\delete_metadata( 'user', 0, MLS_PREFIX . '_is_inactive_user', '', true );
+				\delete_metadata( 'user', 0, MLS_PREFIX . '_inactive_set_time', '', true );
+			}
+
+			$locked_user_ids = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$wpdb->prepare(
+					"SELECT DISTINCT user_id
+					FROM {$wpdb->usermeta}
+					WHERE meta_key IN ( %s, %s )
+						AND meta_value NOT IN ( '', '0' )
+					ORDER BY user_id ASC",
+					MLS_PREFIX . '_is_inactive_user',
+					MLS_PREFIX . '_locked'
+				)
+			);
+
+			// A failed read must not look like no locked users, or the whole list is removed.
+			if ( $wpdb->last_error ) {
+				throw new \RuntimeException( 'Could not read MLS locked users; retry the upgrade.' );
+			}
+
+			\delete_site_option( MLS_PREFIX . '_inactive_users' );
+
+			if ( empty( $locked_user_ids ) ) {
+				return;
+			}
+
+			/**
+			 * False with no database error means the list was already saved with the same value, by another upgrade
+			 * request running at the same time.
+			 */
+			if ( ! \MLS\Helpers\OptionsHelper::set_inactive_users_array( (array) $locked_user_ids ) && $wpdb->last_error ) {
+				throw new \RuntimeException( 'Could not save the MLS inactive users list; retry the upgrade.' );
+			}
+		}
+
+		/**
+		 * Checks if the master policy or any role has the inactive users policy on.
+		 *
+		 * Role policies are network-wide, and on multisite the current site doesn't list roles registered only on a
+		 * subsite, so the roles are read from the stored policies. A role without a stored policy uses the master policy.
+		 *
+		 * @return bool - True when the inactive users policy is on for the master policy or any role.
+		 *
+		 * @throws \RuntimeException - When the stored role policies can't be read, so the version isn't recorded and the migration runs again.
+		 *
+		 * @since 2.5.0
+		 */
+		private static function is_inactive_policy_enabled_for_any_role() {
+			global $wpdb;
+
+			$master = \MLS\MLS_Options::get_default_options();
+
+			if ( isset( $master['inactive_users_enabled'] ) && \MLS\Helpers\OptionsHelper::string_to_bool( $master['inactive_users_enabled'] ) ) {
+				return true;
+			}
+
+			$roles = self::stored_role_policy_slugs();
+
+			// A failed read must not look like no role has the policy on, or every inactive flag is deleted.
+			if ( $wpdb->last_error ) {
+				throw new \RuntimeException( 'Could not read MLS role policies; retry the upgrade.' );
+			}
+
+			foreach ( $roles as $role ) {
+				$role_options = \MLS\Helpers\OptionsHelper::get_role_options( $role );
+
+				if ( isset( $role_options->inactive_users_enabled ) && \MLS\Helpers\OptionsHelper::string_to_bool( $role_options->inactive_users_enabled ) ) {
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		/**
+		 * Stores why the license is locked, for a site that was already locked before 2.5.0.
+		 *
+		 * The license becoming active again is found by comparing with the stored reason. Without it, the first Sync
+		 * after a renewal would not clear the update information saved while locked.
+		 *
+		 * @return void
+		 *
+		 * @since 2.5.0
+		 */
+		private static function store_locked_reason() {
+			if ( ! class_exists( '\MLS\Licensing\EDD_Provider' ) ) {
+				return;
+			}
+
+			\MLS\Licensing\EDD_Provider::update_locked_reason();
+		}
+
+		/**
+		 * Converts the network site activations saved before 2.5.0 to the 2.5.0 format, on multisite.
+		 *
+		 * The converted entries go to a new network option, and only when it doesn't exist yet, so running this
+		 * again changes nothing. The old option is kept, so a rollback to 2.4.x still finds the activated sites.
+		 * Only sites saved as active are converted; the first Sync checks them with the store.
+		 *
+		 * @return void
+		 *
+		 * @since 2.5.0
+		 */
+		private static function convert_network_activations() {
+			if ( ! \is_multisite() || ! class_exists( '\MLS\Licensing\EDD_Multisite_Licensing' ) ) {
+				return;
+			}
+
+			if ( null !== \get_site_option( \MLS\Licensing\Licensing_Config::NETWORK_SITES_OPTION, null ) ) {
+				return;
+			}
+
+			$legacy_activations = \get_site_option( \MLS\Licensing\Licensing_Config::LEGACY_NETWORK_ACTIVATIONS_OPTION, array() );
+
+			if ( ! is_array( $legacy_activations ) || empty( $legacy_activations ) ) {
+				return;
+			}
+
+			$activations = \MLS\Licensing\EDD_Multisite_Licensing::convert_legacy_activations( $legacy_activations );
+
+			if ( empty( $activations ) ) {
+				return;
+			}
+
+			\update_site_option( \MLS\Licensing\Licensing_Config::NETWORK_SITES_OPTION, $activations );
+		}
+
+		/**
+		 * Copies the license options of the main site to network-wide (site) options on multisite.
+		 *
+		 * Since 2.5.0 the license belongs to the whole network and is stored in site options. Each
+		 * option is copied only when the network option does not exist yet, so running this again
+		 * changes nothing. The main site options are kept, so a rollback to 2.4.x still finds the
+		 * license without entering the key again. Freemius options are not touched.
+		 *
+		 * @return void
+		 *
+		 * @since 2.5.0
+		 */
+		private static function copy_license_options_to_network() {
+			if ( ! \is_multisite() || ! class_exists( '\MLS\Licensing\EDD_Provider' ) ) {
+				return;
+			}
+
+			$main_site_id = \get_main_site_id();
+			$option_names = \MLS\Licensing\EDD_Provider::get_legacy_option_names();
+
+			$option_names[] = \MLS\Licensing\Licensing_Config::PROVIDER_OPTION;
+
+			foreach ( $option_names as $option_name ) {
+				$network_value = \get_site_option( $option_name, null );
+
+				if ( null !== $network_value && '' !== $network_value ) {
+					continue;
+				}
+
+				$value = \get_blog_option( $main_site_id, $option_name, null );
+
+				if ( null === $value || '' === $value ) {
+					continue;
+				}
+
+				\update_site_option( $option_name, $value );
+			}
+		}
+
+		/**
 		 * Encrypts password reset keys stored in clear text before 2.4.4.
 		 *
 		 * The keys are only needed to build reset links, so they are now stored

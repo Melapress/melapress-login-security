@@ -511,9 +511,12 @@ if ( ! class_exists( '\MLS\TemporaryLogins\Temporary_Logins' ) ) {
 				exit();
 
 			} elseif ( 'enable_link' === $_REQUEST['action'] ) {
+				// Enabling a temporary login is not available while the license is locked; deleting and disabling are.
 				if ( self::is_valid_temp_user( $target ) ) {
-					delete_user_meta( $user_id, 'mls_temp_user_expired' );
-					add_action( 'admin_notices', array( __CLASS__, 'user_reenabled_notice' ) );
+					if ( ! \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+						delete_user_meta( $user_id, 'mls_temp_user_expired' );
+						add_action( 'admin_notices', array( __CLASS__, 'user_reenabled_notice' ) );
+					}
 
 					wp_safe_redirect( $base_url, 302 );
 				}
@@ -717,7 +720,9 @@ if ( ! class_exists( '\MLS\TemporaryLogins\Temporary_Logins' ) ) {
 			?>
 				<div class="wrap">
 					<h1 class="wp-heading-inline"><?php esc_html_e( 'Melapress Login Security - Temporary Login', 'melapress-login-security' ); ?></h1>
-					<a href="<?php echo esc_url( add_query_arg( 'page', 'mls-temporary-logins&action=create-login', admin_url( 'users.php' ) ) ); ?>" class="page-title-action mls-create-login-link"><?php esc_html_e( 'Create temporary login', 'melapress-login-security' ); ?></a>
+					<?php if ( ! \MLS\Licensing\Licensing_Factory::is_read_only() ) : ?>
+						<a href="<?php echo esc_url( add_query_arg( 'page', 'mls-temporary-logins&action=create-login', admin_url( 'users.php' ) ) ); ?>" class="page-title-action mls-create-login-link"><?php esc_html_e( 'Create temporary login', 'melapress-login-security' ); ?></a>
+					<?php endif; ?>
 
 					<p><?php esc_html_e( 'Create time-limited login links for external users without sharing passwords or creating permanent WordPress accounts. Temporary logins automatically expire and can be revoked at any time. Learn more about', 'melapress-login-security' ); ?> <a href="https://melapress.com/create-manage-wordpress-temporary-users-plugin/?utm_source=plugin&utm_medium=mls&temp_login_help_text" target="_blank"><?php esc_html_e( 'temporary logins', 'melapress-login-security' ); ?></a>.</p>
 
@@ -993,6 +998,11 @@ if ( ! class_exists( '\MLS\TemporaryLogins\Temporary_Logins' ) ) {
 			// Check nonce.
 			if ( ! isset( $data['user_id'] ) || ! \current_user_can( 'manage_options' ) || ! $nonce || ! wp_verify_nonce( $nonce, MLS_PREFIX . '-create-login' ) ) {
 				\wp_send_json_error( array( 'message' => \esc_html__( 'Nonce check failed.', 'melapress-login-security' ) ) );
+			}
+
+			// Creating and editing temporary logins is not available while the license is locked.
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				\MLS\Licensing\Licensing_Factory::send_read_only_error();
 			}
 
 			if ( ( 0 === $data['user_id'] && empty( $data['user_email'] ) ) || ( ! empty( $data['user_email'] ) && ! is_email( $data['user_email'] ) ) ) {

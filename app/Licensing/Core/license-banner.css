@@ -1,0 +1,72 @@
+/**
+ * Licensing banners, shown at the top of every admin screen while the license needs attention.
+ *
+ * Shared licensing code: the "mls-" prefix is replaced by the plugin's prefix when the Core files are copied.
+ *
+ * @since 2.5.0
+ */
+
+.mls-license-banners {
+	margin: 12px 20px 0 2px;
+}
+
+.mls-license-banner {
+	position: relative;
+	box-sizing: border-box;
+	margin: 0 0 12px;
+	padding: 12px 44px 12px 16px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-left-width: 4px;
+	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+	font-size: 13px;
+	line-height: 1.6;
+	color: #1d2327;
+}
+
+.mls-license-banner--error {
+	border-left-color: #d63638;
+}
+
+.mls-license-banner--warning {
+	border-left-color: #dba617;
+}
+
+.mls-license-banner--success {
+	border-left-color: #00a32a;
+}
+
+.mls-license-banner--info {
+	border-left-color: #72aee6;
+}
+
+.mls-license-banner__text strong:first-child {
+	display: inline-block;
+	margin-bottom: 4px;
+	font-size: 14px;
+}
+
+.mls-license-banner__dismiss {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: #787c82;
+	font-size: 20px;
+	line-height: 28px;
+	cursor: pointer;
+}
+
+.mls-license-banner__dismiss:hover,
+.mls-license-banner__dismiss:focus {
+	color: #d63638;
+}
+
+.mls-license-link--warning {
+	color: #d63638;
+	font-weight: 600;
+}

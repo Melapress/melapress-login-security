@@ -3,9 +3,9 @@ Plugin URI: https://melapress.com/wordpress-login-security/
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl.html
 Requires at least: 5.5
-Tested up to: 7.1
+Tested up to: 7.2
 Tags: brute force, login, limit logins, limit login attempts, login security
-Stable tag: 2.4.4
+Stable tag: 2.5.0
 Requires PHP: 8.0
 
 Enforce WordPress login and password security policies to protect user accounts and prevent unauthorized logins.
@@ -173,7 +173,7 @@ Changing the login page URL is a security technique known as security-by-obscuri
 
 = Does the plugin receive updates? = 
 
-Melapress Login Security is actively supported and receives regular updates. Refer to the [plugin changelog](hhttps://melapress.com/support/kb/melapress-login-security-plugin-changelog/?utm_source=wp+repo&utm_medium=repo+link&utm_campaign=wordpress_org&utm_content=mls) for more information about past updates.
+Melapress Login Security is actively supported and receives regular updates. Refer to the [plugin changelog](https://melapress.com/support/kb/melapress-login-security-plugin-changelog/?utm_source=wp+repo&utm_medium=repo+link&utm_campaign=wordpress_org&utm_content=mls) for more information about past updates.
 
 = How do I uninstall Melapress Login Security? =
 
@@ -212,6 +212,25 @@ Terms of service: https://melapress.com/terms-and-conditions/
 Privacy policy: https://melapress.com/privacy-policy/
 
 == Changelog ==
+
+= 2.5.0 (2026-12-16) =
+
+ * **Security fix**
+
+	 *  Fixed a cross-site scripting (XSS) vulnerability affecting custom form password validation messages. The issue was responsibly reported by Andrew Nichols through Patchstack.
+
+ * **Functionality & plugin improvements**
+
+	 *  “Reset passwords now” now requires users to set a new password before logging in, even when password expiration is disabled for their role.
+	 *  Improved password strength checks on custom forms and third-party integration forms. Weak passwords now show the “Should not use known words.” hint in red and keep the submit button disabled, even when other password rules are met.
+	 *  As part of our security hardening efforts, password policy error messages displayed on custom and third-party forms (via the `[mls-custom-form]` shortcode) are now rendered as plain text. Any HTML included in these messages, such as links or bold formatting, will be displayed as raw text rather than rendered HTML.
+	 *  Several improvements to how licenses are activated, checked and managed, for a smoother and more reliable experience.
+
+ * **Bug fixes**
+
+	 *  Fixed a memory exhaustion error that prevented users from being unlocked on sites with many inactive users. Duplicate inactive-user entries are now prevented, and existing oversized lists are cleaned up.
+	 *  Fixed users being marked and listed as inactive when the inactive users policy was disabled for their role.
+	 *  Fixed password reset links in inactive-user unlock emails becoming invalid if the user tried to log in before opening the link.
 
 = 2.4.4 (2026-11-26) =
 
@@ -280,4 +299,4 @@ Privacy policy: https://melapress.com/privacy-policy/
 	 *  Fixed a fatal error caused by an undefined `wp_salt()` function during temporary login token migration after an upgrade.
 	 *  Fixed an issue where the first manually locked user could not be unlocked until another locked user was unlocked.
 
-Refer to the complete [plugin changelog](hhttps://melapress.com/support/kb/melapress-login-security-plugin-changelog/?utm_source=wp+repo&utm_medium=repo+link&utm_campaign=wordpress_org&utm_content=mls) for more detailed information about what was new, improved and fixed in previous version updates of Melapress Login Security.
+Refer to the complete [plugin changelog](https://melapress.com/support/kb/melapress-login-security-plugin-changelog/?utm_source=wp+repo&utm_medium=repo+link&utm_campaign=wordpress_org&utm_content=mls) for more detailed information about what was new, improved and fixed in previous version updates of Melapress Login Security.

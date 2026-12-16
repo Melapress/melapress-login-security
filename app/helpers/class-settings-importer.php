@@ -340,6 +340,10 @@ if ( ! class_exists( '\MLS\Helpers\SettingsImporter' ) ) {
 				wp_send_json_error( esc_html__( 'Nonce Verification Failed.', 'melapress-login-security' ) );
 			}
 
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				\MLS\Licensing\Licensing_Factory::send_read_only_error();
+			}
+
 			$results = array();
 
 			global $wpdb;
@@ -444,6 +448,11 @@ if ( ! class_exists( '\MLS\Helpers\SettingsImporter' ) ) {
 			// Check nonce.
 			if ( ! $valid_call || empty( $nonce ) || ! wp_verify_nonce( $nonce, 'mls-export-settings' ) ) {
 				wp_send_json_error( esc_html__( 'Nonce Verification Failed.', 'melapress-login-security' ) );
+				return;
+			}
+
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				\MLS\Licensing\Licensing_Factory::send_read_only_error();
 				return;
 			}
 

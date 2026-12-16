@@ -166,6 +166,7 @@ if ( ! class_exists( '\MLS\Ajax\UnlockInactiveUser' ) ) {
 		 * @return void
 		 *
 		 * @since 2.0.0
+		 * @since 2.5.0 - One reset key is used for both the stored key and the email link.
 		 */
 		public function send_unlocked_notification_email_to_user( $user_id, $reset_password ) {
 
@@ -186,21 +187,30 @@ if ( ! class_exists( '\MLS\Ajax\UnlockInactiveUser' ) ) {
 			$from_email = sanitize_email( $from_email );
 			$headers[]  = 'From: ' . $from_email;
 
+			$args = array();
+			$key  = false;
+
 			// Only reset the password if the role has this option enabled.
 			if ( $reset_password ) {
-				$key = get_password_reset_key( $user_data );
-				if ( ! is_wp_error( $key ) ) {
+				$key = \get_password_reset_key( $user_data );
+
+				if ( \is_wp_error( $key ) ) {
+					/**
+					 * No reset key could be issued, so fall back to the plain
+					 * "account unlocked" email instead of a broken reset URL.
+					 */
+					$key            = false;
+					$reset_password = false;
+				} else {
 					$update = \MLS\Reset_Key_Store::store( $user_id, MLS_USER_RESET_PW_ON_LOGIN_META_KEY, $key );
 				}
 			}
-
-			$args = array();
 
 			if ( $reset_password ) {
 				if ( \MLS\Helpers\OptionsHelper::string_to_bool( $mls->options->mls_setting->disable_user_unlocked_reset_needed_email ) ) {
 					return;
 				}
-				$key = get_password_reset_key( $user_data );
+				// Reuse the stored key: a new key would invalidate the stored one.
 				$args['reset_url'] = esc_url_raw( network_site_url( "$login_page?action=rp&key=$key&login=" . rawurlencode( $user_login ), 'login' ) );
 				$title = \MLS\EmailAndMessageStrings::get_email_template_setting( 'user_unlocked_reset_needed_email_subject' );
 			} else {

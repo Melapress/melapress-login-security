@@ -260,7 +260,7 @@ if ( ! class_exists( '\MLS\User_Profile' ) ) {
 						<th><label for="reset_password"><?php esc_html_e( 'Change password on next login', 'melapress-login-security' ); ?></label></th>
 						<td>
 							<label for="reset_password_on_next_login">
-								<input name="reset_password_on_next_login" type="checkbox" id="reset_password_on_next_login" <?php \checked( ! empty( $reset ) ); ?>>
+								<input name="reset_password_on_next_login" type="checkbox" id="reset_password_on_next_login" <?php \checked( ! empty( $reset ) ); ?> <?php \disabled( \MLS\Licensing\Licensing_Factory::is_read_only() ); ?>>
 								<?php \wp_nonce_field( 'pmls_reset_on_next_login', 'mls_user_profile_nonce' ); ?>
 							</label>
 							<br>
@@ -291,8 +291,15 @@ if ( ! class_exists( '\MLS\User_Profile' ) ) {
 			$label     = $is_locked ? \esc_html__( 'Unlock user', 'melapress-login-security' ) : \esc_html__( 'Lock user', 'melapress-login-security' );
 			$btn_class = $is_locked ? 'button' : 'button';
 
-			// You can not lock your own account, so there is no Lock button on it.
+			/**
+			 * You can not lock your own account, so there is no Lock button on it. While the license is locked there is no
+			 * button at all; the Locked Users screen still unlocks.
+			 */
 			$show_button = $is_locked || \MLS\Admin\User_Helper::can_lock_user( (int) $user->ID );
+
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
+				$show_button = false;
+			}
 
 			$url = \wp_nonce_url(
 				\add_query_arg(
@@ -350,6 +357,10 @@ if ( ! class_exists( '\MLS\User_Profile' ) ) {
 			$user_id = (int) $_GET['user_id'];
 
 			if ( ! \current_user_can( 'edit_user', $user_id ) ) {
+				return;
+			}
+
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
 				return;
 			}
 
@@ -411,6 +422,11 @@ if ( ! class_exists( '\MLS\User_Profile' ) ) {
 			}
 
 			if ( ! \current_user_can( 'manage_options' ) || ! \current_user_can( 'edit_user', $user_id ) || ! isset( $_POST['mls_user_profile_nonce'] ) || ! \wp_verify_nonce( \sanitize_text_field( \wp_unslash( $_POST['mls_user_profile_nonce'] ) ), 'pmls_reset_on_next_login' ) ) {
+				return;
+			}
+
+			// The disabled checkbox is not posted, so without this the reset would be removed.
+			if ( \MLS\Licensing\Licensing_Factory::is_read_only() ) {
 				return;
 			}
 
