@@ -601,11 +601,13 @@ if ( ! class_exists( 'MLS_Core' ) ) {
 		 * @return string[]
 		 *
 		 * @since 2.4.0
+		 * @since 2.5.1 - Adds the flagged users check.
 		 */
 		private static function scheduled_cron_hooks() {
 			return array(
 				'mls_send_summary_email',
 				'mls_inactive_users_check',
+				'mls_inactive_users_flagged_check',
 				'mls_device_detection_login_token_cleanup',
 				'mls_hash_security_answers',
 			);

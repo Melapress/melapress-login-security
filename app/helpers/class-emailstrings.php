@@ -229,6 +229,7 @@ if ( ! class_exists( '\MLS\EmailAndMessageStrings' ) ) {
 		 * @return string $final_output - Final message text.
 		 *
 		 * @since 2.0.0
+		 * @since 2.5.1 - Keeps percent-encoded characters in the reset and clear sessions links, such as the @ of a login that is an email address.
 		 */
 		public static function replace_email_strings( $input = '', $user_id = 0, $args = array() ) {
 
@@ -244,12 +245,12 @@ if ( ! class_exists( '\MLS\EmailAndMessageStrings' ) ) {
 					'{admin_email}'          => $from_email,
 					'{blogname}'             => ( is_multisite() ) ? get_network()->site_name : wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ),
 					'{reset_or_continue}'    => ( ! empty( $args ) && isset( $args['reset_or_continue'] ) ) ? sanitize_text_field( $args['reset_or_continue'] ) : '',
-					'{reset_url}'            => ( ! empty( $args ) && isset( $args['reset_url'] ) ) ? sanitize_text_field( $args['reset_url'] ) : '',
+					'{reset_url}'            => ( ! empty( $args ) && isset( $args['reset_url'] ) ) ? \esc_url_raw( $args['reset_url'] ) : '',
 					'{password}'             => ( ! empty( $args ) && isset( $args['password'] ) ) ? sanitize_text_field( $args['password'] ) : '',
 					'{device_ip}'            => ( ! empty( $args ) && isset( $args['device_ip'] ) ) ? sanitize_text_field( $args['device_ip'] ) : '',
 					'{new_session_ip}'       => ( ! empty( $args ) && isset( $args['new_session_ip'] ) ) ? sanitize_text_field( $args['new_session_ip'] ) : '',
 					'{event_time}'           => ( ! empty( $args ) && isset( $args['event_time'] ) ) ? sanitize_text_field( $args['event_time'] ) : '',
-					'{clear_sessions_link}'  => ( ! empty( $args ) && isset( $args['clear_sessions_link'] ) ) ? self::linkify_link( sanitize_text_field( $args['clear_sessions_link'] ) ) : '',
+					'{clear_sessions_link}'  => ( ! empty( $args ) && isset( $args['clear_sessions_link'] ) ) ? self::linkify_link( \esc_url_raw( $args['clear_sessions_link'] ) ) : '',
 					'{remaining_time}'       => ( ! empty( $args ) && isset( $args['remaining_time'] ) ) ? sanitize_text_field( $args['remaining_time'] ) : '',
 					'{temporary_login_link}' => ( ! empty( $args ) && isset( $args['temporary_login_link'] ) ) ? wp_kses_post( $args['temporary_login_link'] ) : '',
 				);
@@ -271,13 +272,13 @@ if ( ! class_exists( '\MLS\EmailAndMessageStrings' ) ) {
 				'{admin_email}'          => $from_email,
 				'{blogname}'             => ( is_multisite() ) ? get_network()->site_name : wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ),
 				'{reset_or_continue}'    => ( ! empty( $args ) && isset( $args['reset_or_continue'] ) ) ? sanitize_text_field( $args['reset_or_continue'] ) : '',
-				'{reset_url}'            => ( ! empty( $args ) && isset( $args['reset_url'] ) ) ? sanitize_text_field( $args['reset_url'] ) : '',
+				'{reset_url}'            => ( ! empty( $args ) && isset( $args['reset_url'] ) ) ? \esc_url_raw( $args['reset_url'] ) : '',
 				'{password}'             => ( ! empty( $args ) && isset( $args['password'] ) ) ? sanitize_text_field( $args['password'] ) : '',
 				'{user_password}'        => ( ! empty( $args ) && isset( $args['password'] ) ) ? sanitize_text_field( $args['password'] ) : '',
 				'{device_ip}'            => ( ! empty( $args ) && isset( $args['device_ip'] ) ) ? sanitize_text_field( $args['device_ip'] ) : '',
 				'{new_session_ip}'       => ( ! empty( $args ) && isset( $args['new_session_ip'] ) ) ? sanitize_text_field( $args['new_session_ip'] ) : '',
 				'{event_time}'           => ( ! empty( $args ) && isset( $args['event_time'] ) ) ? sanitize_text_field( $args['event_time'] ) : '',
-				'{clear_sessions_link}'  => ( ! empty( $args ) && isset( $args['clear_sessions_link'] ) ) ? self::linkify_link( sanitize_text_field( $args['clear_sessions_link'] ) ) : '',
+				'{clear_sessions_link}'  => ( ! empty( $args ) && isset( $args['clear_sessions_link'] ) ) ? self::linkify_link( \esc_url_raw( $args['clear_sessions_link'] ) ) : '',
 				'{remaining_time}'       => ( ! empty( $args ) && isset( $args['remaining_time'] ) ) ? sanitize_text_field( $args['remaining_time'] ) : '',
 				'{temporary_login_link}' => ( ! empty( $args ) && isset( $args['temporary_login_link'] ) ) ? wp_kses_post( $args['temporary_login_link'] ) : '',
 			);

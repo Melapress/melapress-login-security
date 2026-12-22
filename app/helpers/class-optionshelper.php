@@ -848,6 +848,51 @@ class OptionsHelper {
 	}
 
 	/**
+	 * Gets the shortest dormancy period of the master policy and the policies of all roles.
+	 *
+	 * The inactive users check reads only users inactive for longer than this, and then checks each of them with the
+	 * period of their own role, as get_role_specific_dormancy_period() reads it. The shortest period keeps every user
+	 * the check could flag. Each period goes through the ppmwp_adjust_dormancy_period filter, as in the check.
+	 *
+	 * @return int $period - Shortest dormancy period in seconds, 0 when none is set.
+	 *
+	 * @since 2.5.1
+	 */
+	public static function get_shortest_dormancy_period(): int {
+		// The master policy, used for users without a role.
+		$policies = array( self::get_plugin_option( MLS_PREFIX . '_options' ) );
+
+		// A role without its own policy gets the defaults, the same as get_role_options() gives the check.
+		foreach ( array_keys( \wp_roles()->get_names() ) as $role ) {
+			$policies[] = self::get_role_options( $role );
+		}
+
+		$periods = array();
+
+		foreach ( $policies as $policy ) {
+			$policy = (array) $policy;
+
+			if ( ! isset( $policy['inactive_users_expiry']['value'] ) || ! isset( $policy['inactive_users_expiry']['unit'] ) ) {
+				continue;
+			}
+
+			$seconds = strtotime( $policy['inactive_users_expiry']['value'] . ' ' . $policy['inactive_users_expiry']['unit'], 0 );
+
+			if ( false === $seconds ) {
+				continue;
+			}
+
+			$periods[] = (int) \apply_filters( 'ppmwp_adjust_dormancy_period', $seconds );
+		}
+
+		if ( empty( $periods ) ) {
+			return 0;
+		}
+
+		return max( 0, min( $periods ) );
+	}
+
+	/**
 	 * Converts a string to a bool.
 	 *
 	 * @param bool $incoming_string String to convert.

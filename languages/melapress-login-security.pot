@@ -2,14 +2,14 @@
 # This file is distributed under the GPL v3.
 msgid ""
 msgstr ""
-"Project-Id-Version: Melapress Login Security 2.5.0\n"
+"Project-Id-Version: Melapress Login Security 2.5.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/melapress-login-security\n"
 "Last-Translator: Melapress <info@melapress.com>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-16T11:50:54+01:00\n"
+"POT-Creation-Date: 2026-12-22T16:45:06+01:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: melapress-login-security\n"
@@ -1349,11 +1349,11 @@ msgstr ""
 msgid "No adverts!"
 msgstr ""
 
-#: app/class-melapress-login-security.php:984
+#: app/class-melapress-login-security.php:986
 msgid "The Melapress Login Security plugin is a multisite network tool. Please activate it from the network dashboard."
 msgstr ""
 
-#: app/class-melapress-login-security.php:986
+#: app/class-melapress-login-security.php:988
 msgid "Redirect me to the network dashboard"
 msgstr ""
 

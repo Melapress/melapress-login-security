@@ -5,7 +5,7 @@ License URI: http://www.gnu.org/licenses/gpl.html
 Requires at least: 5.5
 Tested up to: 7.2
 Tags: brute force, login, limit logins, limit login attempts, login security
-Stable tag: 2.5.0
+Stable tag: 2.5.1
 Requires PHP: 8.0
 
 Enforce WordPress login and password security policies to protect user accounts and prevent unauthorized logins.
@@ -212,6 +212,13 @@ Terms of service: https://melapress.com/terms-and-conditions/
 Privacy policy: https://melapress.com/privacy-policy/
 
 == Changelog ==
+
+= 2.5.1 (YYYY-MM-DD) =
+
+ * **Bug fixes**
+
+	 *  Improved the performance of the inactive users check on websites with many users. The hourly check now only processes users who may have become inactive and saves its progress in small steps, which greatly reduces database writes.
+	 *  Fixed password reset links not working for users whose username is an email address.
 
 = 2.5.0 (2026-12-16) =
 

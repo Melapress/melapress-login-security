@@ -188,6 +188,79 @@ if ( ! class_exists( '\MLS\Migration' ) ) {
 		}
 
 		/**
+		 * Migration for version up to 2.5.1
+		 *
+		 * Deletes the inactive users check batches queued by earlier versions and schedules the flagged users check.
+		 *
+		 * @return void
+		 *
+		 * @throws \RuntimeException - When the batches can't be read, so the version isn't recorded and the migration runs again.
+		 *
+		 * @since 2.5.1
+		 */
+		protected static function migrate_up_to_251() {
+			self::delete_inactive_users_check_batches();
+
+			/**
+			 * The hourly check skips flagged users, so the flags of users whose role has the policy off are cleared by the
+			 * flagged users check. Run it once after the update. The hook name is written out, the inactive users module
+			 * isn't loaded yet when migrations run (plugins_loaded, priority -9999).
+			 */
+			if ( false === \wp_next_scheduled( 'mls_inactive_users_flagged_check' ) ) {
+				\wp_schedule_single_event( time() + MINUTE_IN_SECONDS, 'mls_inactive_users_flagged_check' );
+			}
+		}
+
+		/**
+		 * Deletes the pending batches of the inactive users check.
+		 *
+		 * Earlier versions queued all users in one batch, which the background process wrote again after every
+		 * slice of 50 users. On a site with many users that wrote GBs to the database on every run. The next hourly
+		 * check queues only the users who may have become inactive, in small batches, so nothing is lost. A batch saved
+		 * again by a worker that was running during the update is deleted by the hourly check.
+		 *
+		 * @return void
+		 *
+		 * @throws \RuntimeException - When the batches can't be read, so the version isn't recorded and the migration runs again.
+		 *
+		 * @since 2.5.1
+		 */
+		private static function delete_inactive_users_check_batches() {
+			global $wpdb;
+
+			// The background process names its batches "{prefix}_{action}_batch_", the library prefix is "wp".
+			$pattern = $wpdb->esc_like( 'wp_ppm_check_inactive_users_task_batch_' ) . '%';
+
+			// Only the names are read, a batch of an earlier version can be many MB.
+			if ( \is_multisite() ) {
+				$batch_keys = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+					$wpdb->prepare(
+						"SELECT meta_key FROM {$wpdb->sitemeta} WHERE site_id = %d AND meta_key LIKE %s",
+						\get_current_network_id(),
+						$pattern
+					)
+				);
+			} else {
+				$batch_keys = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+					$wpdb->prepare(
+						"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
+						$pattern
+					)
+				);
+			}
+
+			// A failed read must not look like no batches, or the update is recorded without the cleanup.
+			if ( $wpdb->last_error ) {
+				throw new \RuntimeException( 'Could not read MLS inactive users check batches; retry the upgrade.' );
+			}
+
+			// Deleted through the options API, so the options cache stays right.
+			foreach ( (array) $batch_keys as $batch_key ) {
+				\delete_site_option( $batch_key );
+			}
+		}
+
+		/**
 		 * Rebuilds the inactive users list from the users that are locked.
 		 *
 		 * Before 2.5.0 the inactive users check added users to the list without checking for duplicates, so on sites
